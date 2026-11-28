@@ -116,6 +116,9 @@ export default function MacroPage() {
         </label>
         <Button type="submit">Lọc chuỗi vĩ mô</Button>
         <Button type="reset" variant="secondary">Xóa khoảng ngày</Button>
+        <Button type="button" variant="secondary" disabled={loading} onClick={reload}>
+          Làm mới chuỗi vĩ mô
+        </Button>
       </form>
       <p className="text-sm text-slate-500">
         Khoảng ngày áp dụng cho chuỗi chỉ số; dữ liệu tháng lọc theo ngày cuối kỳ,

@@ -33,6 +33,11 @@ it("áp dụng ngày khi bấm lọc, giữ ngày khi đổi kỳ và chỉ số
   expect(lastParams().get("frequency")).toBe("monthly");
   expect(lastParams().get("from")).toBe("2026-09-01");
   expect(lastParams().get("to")).toBe("2026-10-31");
+  const beforeRefresh = seriesCalls().length;
+  const appliedParams = lastParams().toString();
+  await user.click(screen.getByRole("button", { name: "Làm mới chuỗi vĩ mô" }));
+  await waitFor(() => expect(seriesCalls()).toHaveLength(beforeRefresh + 1));
+  expect(lastParams().toString()).toBe(appliedParams);
   // Xóa cả ngày đang nhập chưa áp dụng và khoảng ngày đang áp dụng.
   setDate("Từ ngày", "2026-08-01");
   await user.click(screen.getByRole("button", { name: "Xóa khoảng ngày" }));
