@@ -41,6 +41,12 @@ it("hiện hệ số âm, bằng không, thiếu dữ liệu và đổi cửa s�
   await waitFor(async () => expect(await coefficient("Chỉ số USD (DXY)")).toHaveTextContent("0,75"));
   expect(correlationCalls().at(-1)[0].searchParams.get("codes")).toBe("USDVND,DXY,SP500,WTI,BRENT,GOLD,US10Y");
   expect(screen.getByText(/Cửa sổ 120 phiên gần nhất/)).toBeVisible();
+  const beforeRefresh = correlationCalls().length;
+  const seriesCount = globalThis.fetch.mock.calls.filter(([url]) => url.pathname === "/api/macro/series").length;
+  await user.click(screen.getByRole("button", { name: "Làm mới tương quan" }));
+  await waitFor(() => expect(correlationCalls()).toHaveLength(beforeRefresh + 1));
+  expect(correlationCalls().at(-1)[0].searchParams.get("window")).toBe("120");
+  expect(globalThis.fetch.mock.calls.filter(([url]) => url.pathname === "/api/macro/series")).toHaveLength(seriesCount);
 });
 
 it("hiện trạng thái rỗng khi không có hệ số", async () => {

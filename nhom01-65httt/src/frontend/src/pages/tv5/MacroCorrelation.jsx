@@ -24,6 +24,9 @@ export default function MacroCorrelation({ codes, indicatorNames }) {
           {[20, 60, 120, 250].map((size) => <option key={size} value={size}>{size} phiên</option>)}
         </select>
       </label>
+      <Button type="button" variant="secondary" disabled={loading} onClick={reload}>
+        Làm mới tương quan
+      </Button>
       <Alert>
         Tương quan không thể hiện quan hệ nhân quả. Chỉ số quốc tế có thể đóng cửa sau
         thị trường Việt Nam. Thông tin chỉ phục vụ nghiên cứu, không phải khuyến nghị đầu tư.
