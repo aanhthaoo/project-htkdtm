@@ -136,6 +136,10 @@ export default function MacroPage() {
           <Card key={series.code} title={`${series.name_vi} (${series.code})`}>
             {series.points.length === 0 ? <p>Chưa có dữ liệu.</p> : (
               <div className="overflow-x-auto">
+                <p className="mb-2 text-sm text-slate-500">
+                  Dữ liệu có trong khoảng {series.points[0].date} đến {series.points.at(-1).date}
+                  {monthly ? " (ngày cuối kỳ)" : ""}. Khoảng này không đảm bảo đủ mọi kỳ.
+                </p>
                 <table className="min-w-full text-sm">
                   <caption className="mb-2 text-left text-slate-500">
                     {series.unit ? `Đơn vị: ${series.unit}. ` : ""}Thay đổi so với kỳ trước tính bằng %.
