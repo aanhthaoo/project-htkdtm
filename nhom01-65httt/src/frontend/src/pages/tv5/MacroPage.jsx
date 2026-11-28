@@ -23,11 +23,29 @@ function formatNumber(value) {
 export default function MacroPage() {
   const [frequency, setFrequency] = useState("daily");
   const [indicator, setIndicator] = useState("");
+  const [dateInputs, setDateInputs] = useState({ from: "", to: "" });
+  const [dateFilters, setDateFilters] = useState({});
+  const [invalidRange, setInvalidRange] = useState(false);
   const monthly = frequency === "monthly";
   const availableCodes = monthly ? monthlyCodes : dailyCodes;
   const { data, loading, error, reload } = useApi("/api/macro/series", {
-    params: { codes: indicator || availableCodes, frequency },
+    params: { codes: indicator || availableCodes, frequency, ...dateFilters },
   });
+  function applyDates(event) {
+    event.preventDefault();
+    const reversed = Boolean(dateInputs.from && dateInputs.to && dateInputs.from > dateInputs.to);
+    setInvalidRange(reversed);
+    if (reversed) {
+      event.currentTarget.elements.namedItem("to").focus();
+      return;
+    }
+    setDateFilters({ ...dateInputs });
+  }
+  function clearDates() {
+    setDateInputs({ from: "", to: "" });
+    setDateFilters({});
+    setInvalidRange(false);
+  }
   return (
     <div className="space-y-4">
       <PageHeader title="Vĩ mô" subtitle="Các chỉ số vĩ mô và quốc tế" />
@@ -52,6 +70,30 @@ export default function MacroPage() {
           ))}
         </select>
       </label>
+      <form onSubmit={applyDates} onReset={clearDates} className="flex flex-wrap items-end gap-2">
+        <label className="grid gap-1 text-sm">
+          Từ ngày
+          <input type="date" name="from" value={dateInputs.from}
+            onChange={(event) => setDateInputs({ ...dateInputs, from: event.target.value })}
+            className="rounded-md border border-slate-300 px-3 py-2" />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Đến ngày
+          <input type="date" name="to" value={dateInputs.to}
+            onChange={(event) => setDateInputs({ ...dateInputs, to: event.target.value })}
+            aria-invalid={invalidRange} aria-describedby={invalidRange ? "macro-date-error" : undefined}
+            className="rounded-md border border-slate-300 px-3 py-2" />
+        </label>
+        <Button type="submit">Lọc chuỗi vĩ mô</Button>
+        <Button type="reset" variant="secondary">Xóa khoảng ngày</Button>
+      </form>
+      <p className="text-sm text-slate-500">
+        Khoảng ngày áp dụng cho chuỗi chỉ số; dữ liệu tháng lọc theo ngày cuối kỳ,
+        không theo ngày công bố. Tương quan bên dưới dùng cửa sổ phiên riêng.
+      </p>
+      {invalidRange && <Alert kind="error">
+        <span id="macro-date-error">Đến ngày phải bằng hoặc sau Từ ngày.</span>
+      </Alert>}
       {loading && <Spinner />}
       {error && (
         <Alert kind="error">
