@@ -20,6 +20,34 @@ function formatNumber(value) {
   return value == null ? "—" : value.toLocaleString("vi-VN", { maximumFractionDigits: 4 });
 }
 
+function MacroRows({ points, monthly }) {
+  const [page, setPage] = useState(1);
+  const pageCount = Math.max(1, Math.ceil(points.length / 20));
+  const currentPage = Math.min(page, pageCount);
+  const visiblePoints = points.slice().reverse().slice((currentPage - 1) * 20, currentPage * 20);
+  return <>
+    <tbody>
+      {visiblePoints.map((point) => (
+        <tr key={point.date} className="border-t border-slate-100">
+          <td className="px-3 py-2"><time dateTime={point.date}>{point.date}</time></td>
+          {monthly && <td className="px-3 py-2">
+            {point.published_date ? <time dateTime={point.published_date}>{point.published_date}</time> : "Chưa có ngày công bố"}
+          </td>}
+          <td className="px-3 py-2 text-right tabular-nums">{formatNumber(point.value)}</td>
+          <td className="px-3 py-2 text-right tabular-nums">{formatNumber(point.pct_change_prev)}</td>
+        </tr>
+      ))}
+    </tbody>
+    {pageCount > 1 && <tfoot><tr><td colSpan={monthly ? 4 : 3} className="pt-3">
+      <div className="flex items-center gap-3">
+        <Button variant="secondary" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Trang trước</Button>
+        <span aria-live="polite">Trang {currentPage}/{pageCount} · Mới nhất trước</span>
+        <Button variant="secondary" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>Trang sau</Button>
+      </div>
+    </td></tr></tfoot>}
+  </>;
+}
+
 export default function MacroPage() {
   const [frequency, setFrequency] = useState("daily");
   const [indicator, setIndicator] = useState("");
@@ -118,22 +146,7 @@ export default function MacroPage() {
                       <th scope="col" className="px-3 py-2 text-right">Thay đổi (%)</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {series.points.slice().reverse().map((point) => (
-                      <tr key={point.date} className="border-t border-slate-100">
-                        <td className="px-3 py-2"><time dateTime={point.date}>{point.date}</time></td>
-                        {monthly && (
-                          <td className="px-3 py-2">
-                            {point.published_date ? (
-                              <time dateTime={point.published_date}>{point.published_date}</time>
-                            ) : "Chưa có ngày công bố"}
-                          </td>
-                        )}
-                        <td className="px-3 py-2 text-right tabular-nums">{formatNumber(point.value)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{formatNumber(point.pct_change_prev)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
+                  <MacroRows key={JSON.stringify([frequency, indicator, dateFilters])} points={series.points} monthly={monthly} />
                 </table>
               </div>
             )}
