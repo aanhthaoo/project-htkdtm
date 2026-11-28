@@ -29,11 +29,13 @@ it("đổi từ chuỗi ngày sang tháng và hiển thị đúng ngày công b�
   const user = userEvent.setup();
   render(<MacroPage />);
   expect(await screen.findByRole("heading", { name: "Chỉ số DXY (DXY)" })).toBeVisible();
+  expect(screen.getByText("Chưa có dữ liệu trong khoảng đang xem: USDVND, SP500, WTI, BRENT, GOLD, US10Y.")).toBeVisible();
   expect(screen.queryByRole("columnheader", { name: "Ngày công bố" })).not.toBeInTheDocument();
   await user.selectOptions(screen.getByLabelText("Chỉ số"), "DXY");
   await waitFor(() => expect(globalThis.fetch.mock.lastCall[0].searchParams.get("codes")).toBe("DXY"));
   await user.selectOptions(screen.getByLabelText("Kỳ dữ liệu"), "monthly");
   expect(await screen.findByRole("heading", { name: "Lạm phát CPI (CPI_YOY)" })).toBeVisible();
+  expect(screen.getByText("Chưa có dữ liệu trong khoảng đang xem: IIP_YOY, EXPORT_USD_BN, IMPORT_USD_BN.")).toBeVisible();
   expect(screen.getByText("2026-11-05")).toHaveAttribute("datetime", "2026-11-05");
   expect(screen.getByRole("columnheader", { name: "Ngày cuối kỳ" })).toBeVisible();
   expect(globalThis.fetch.mock.calls.filter(([url]) => url.pathname === "/api/macro/series").at(-1)[0].searchParams.get("codes"))
@@ -42,6 +44,7 @@ it("đổi từ chuỗi ngày sang tháng và hiển thị đúng ngày công b�
   expect(screen.queryByRole("option", { name: "Chỉ số USD (DXY)" })).not.toBeInTheDocument();
   await user.selectOptions(screen.getByLabelText("Chỉ số"), "CPI_YOY");
   await waitFor(() => expect(globalThis.fetch.mock.lastCall[0].searchParams.get("codes")).toBe("CPI_YOY"));
+  await waitFor(() => expect(screen.queryByText(/Chưa có dữ liệu trong khoảng đang xem:/)).not.toBeInTheDocument());
   await user.selectOptions(screen.getByLabelText("Kỳ dữ liệu"), "daily");
   expect(await screen.findByRole("heading", { name: "Chỉ số DXY (DXY)" })).toBeVisible();
   expect(screen.queryByText("2026-11-05")).not.toBeInTheDocument();

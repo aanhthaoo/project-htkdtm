@@ -61,6 +61,8 @@ export default function MacroPage() {
   const { data, loading, error, reload } = useApi("/api/macro/series", {
     params: { codes: indicator || availableCodes, frequency, ...dateFilters },
   });
+  const missingCodes = (indicator || availableCodes).split(",").filter((code) =>
+    data && !data.series.some((series) => series.code === code && series.points.length > 0));
   function applyDates(event) {
     event.preventDefault();
     const reversed = Boolean(dateInputs.from && dateInputs.to && dateInputs.from > dateInputs.to);
@@ -132,6 +134,9 @@ export default function MacroPage() {
         <Alert kind="error">
           Không tải được dữ liệu vĩ mô. <Button variant="secondary" onClick={reload}>Thử lại</Button>
         </Alert>
+      )}
+      {!loading && data?.series.length > 0 && missingCodes.length > 0 && (
+        <Alert>Chưa có dữ liệu trong khoảng đang xem: {missingCodes.join(", ")}.</Alert>
       )}
       {!loading && data && (
         data.series.length === 0 ? <Alert>Chưa có dữ liệu chỉ số {monthly ? "theo tháng" : "theo ngày"}.</Alert> :
