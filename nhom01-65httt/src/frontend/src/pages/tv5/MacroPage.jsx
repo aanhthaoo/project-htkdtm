@@ -20,7 +20,7 @@ function formatNumber(value) {
   return value == null ? "—" : value.toLocaleString("vi-VN", { maximumFractionDigits: 4 });
 }
 
-function MacroRows({ points, monthly }) {
+function MacroRows({ points, monthly, code }) {
   const [page, setPage] = useState(1);
   const pageCount = Math.max(1, Math.ceil(points.length / 20));
   const currentPage = Math.min(page, pageCount);
@@ -39,13 +39,13 @@ function MacroRows({ points, monthly }) {
       ))}
     </tbody>
     {pageCount > 1 && <tfoot><tr><td colSpan={monthly ? 4 : 3} className="pt-3">
-      <div className="flex items-center gap-3">
-        <Button variant="secondary" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Trang trước</Button>
+      <nav aria-label={`Phân trang ${code}`} className="flex items-center gap-3">
+        <Button variant="secondary" aria-label={`Trang trước ${code}`} disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Trang trước</Button>
         <span aria-live="polite">
           Trang {currentPage}/{pageCount} · {(currentPage - 1) * 20 + 1}–{Math.min(currentPage * 20, points.length)}/{points.length} kỳ · Mới nhất trước
         </span>
-        <Button variant="secondary" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>Trang sau</Button>
-      </div>
+        <Button variant="secondary" aria-label={`Trang sau ${code}`} disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>Trang sau</Button>
+      </nav>
     </td></tr></tfoot>}
   </>;
 }
@@ -148,7 +148,7 @@ export default function MacroPage() {
                       <th scope="col" className="px-3 py-2 text-right">Thay đổi (%)</th>
                     </tr>
                   </thead>
-                  <MacroRows key={JSON.stringify([frequency, indicator, dateFilters])} points={series.points} monthly={monthly} />
+                  <MacroRows key={JSON.stringify([frequency, indicator, dateFilters])} points={series.points} monthly={monthly} code={series.code} />
                 </table>
               </div>
             )}
