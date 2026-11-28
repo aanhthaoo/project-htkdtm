@@ -20,10 +20,12 @@ it("chia chuỗi thành trang 20 kỳ, giữ thứ tự mới nhất trước v�
   render(<MacroPage />);
   const table = await screen.findByRole("table");
   expect(table.querySelectorAll("tbody tr")).toHaveLength(20);
+  expect(within(table).getByText(/1–20\/25 kỳ/)).toBeVisible();
   expect(within(table).getByText("2026-10-25")).toBeVisible();
   expect(screen.getByRole("button", { name: "Trang trước" })).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "Trang sau" }));
   expect(table.querySelectorAll("tbody tr")).toHaveLength(5);
+  expect(within(table).getByText(/21–25\/25 kỳ/)).toBeVisible();
   expect(within(table).getByText("2026-10-01")).toBeVisible();
   expect(within(table).queryByText("2026-10-25")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Trang sau" })).toBeDisabled();

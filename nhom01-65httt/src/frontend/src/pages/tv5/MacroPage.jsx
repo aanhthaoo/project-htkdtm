@@ -41,7 +41,9 @@ function MacroRows({ points, monthly }) {
     {pageCount > 1 && <tfoot><tr><td colSpan={monthly ? 4 : 3} className="pt-3">
       <div className="flex items-center gap-3">
         <Button variant="secondary" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Trang trước</Button>
-        <span aria-live="polite">Trang {currentPage}/{pageCount} · Mới nhất trước</span>
+        <span aria-live="polite">
+          Trang {currentPage}/{pageCount} · {(currentPage - 1) * 20 + 1}–{Math.min(currentPage * 20, points.length)}/{points.length} kỳ · Mới nhất trước
+        </span>
         <Button variant="secondary" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>Trang sau</Button>
       </div>
     </td></tr></tfoot>}
