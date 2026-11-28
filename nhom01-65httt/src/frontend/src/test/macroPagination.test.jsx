@@ -26,6 +26,7 @@ it("chia chuỗi thành trang 20 kỳ, giữ thứ tự mới nhất trước v�
   expect(within(table).getByText("2026-10-25")).toBeVisible();
   expect(within(table).getByRole("navigation", { name: "Phân trang DXY" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Trang trước DXY" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Trang đầu DXY" })).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "Trang sau DXY" }));
   expect(table.querySelectorAll("tbody tr")).toHaveLength(5);
   expect(coverage).toBeVisible();
@@ -35,5 +36,9 @@ it("chia chuỗi thành trang 20 kỳ, giữ thứ tự mới nhất trước v�
   expect(screen.getByRole("button", { name: "Trang sau DXY" })).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "Trang trước DXY" }));
   expect(within(table).getByText("2026-10-25")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Trang sau DXY" }));
+  await user.click(screen.getByRole("button", { name: "Trang đầu DXY" }));
+  expect(within(table).getByText(/1–20\/25 kỳ/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Trang đầu DXY" })).toBeDisabled();
   expect(globalThis.fetch).toHaveBeenCalledTimes(2);
 });
