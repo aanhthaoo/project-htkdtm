@@ -7,6 +7,7 @@ import PageHeader from "../../components/PageHeader.jsx";
 import Spinner from "../../components/Spinner.jsx";
 import useApi from "../../components/useApi.js";
 import AccuracyChart from "./AccuracyChart.jsx";
+import RecommendationTable from "./RecommendationTable.jsx";
 
 const formatPercent = (value) =>
   value == null ? "—" : `${(value * 100).toFixed(2)}%`;
@@ -323,6 +324,7 @@ export default function ForecastPage() {
         </>
       )}
       <AccuracyChart />
+      <RecommendationTable week={selectedWeek} />
     </div>
   );
 }
