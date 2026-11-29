@@ -154,6 +154,47 @@
         1560,
         100
       ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $('Tách từng điều kiện').item.json.trigger.alert_type === 'flow_reversal' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "Đảo chiều dòng tiền?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "={{ $env.SMTP_FROM_EMAIL }}",
+        "toEmail": "={{ $json.recipient.email }}",
+        "subject": "={{ 'Cảnh báo đảo chiều dòng tiền: ' + $('Tách từng điều kiện').item.json.trigger.entity_code }}",
+        "emailFormat": "text",
+        "text": "={{ ['Đã ghi nhận tín hiệu đảo chiều dòng tiền cho ' + $('Tách từng điều kiện').item.json.trigger.entity_code,'Ngày tín hiệu: ' + $('Lấy điều kiện cảnh báo').item.json.body.date,'Lý do: ' + ($('Tách từng điều kiện').item.json.trigger.reason || 'Chưa có mô tả.'),'Xem thêm: ' + $env.APP_PUBLIC_URL,'Thông tin chỉ phục vụ học tập, không phải khuyến nghị đầu tư.'].join('\\n') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Gửi email đảo chiều dòng tiền",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2080,
+        20
+      ],
+      "disabled": true
     }
   ],
   "connections": {
@@ -217,6 +258,28 @@
         [
           {
             "node": "Tách người nhận cảnh báo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tách người nhận cảnh báo": {
+      "main": [
+        [
+          {
+            "node": "Đảo chiều dòng tiền?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đảo chiều dòng tiền?": {
+      "main": [
+        [
+          {
+            "node": "Gửi email đảo chiều dòng tiền",
             "type": "main",
             "index": 0
           }

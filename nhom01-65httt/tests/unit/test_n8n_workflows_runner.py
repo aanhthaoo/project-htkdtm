@@ -155,6 +155,24 @@ def test_alert_dispatch_splits_only_session_alerts_with_recipients():
     assert split_recipients["options"]["destinationFieldName"] == "recipient"
 
 
+def test_flow_reversal_email_uses_linked_trigger_and_recipient():
+    wf = load_workflows()["alert-triggers-after-close"]
+    nodes = {node["name"]: node for node in wf["nodes"]}
+    condition = nodes["Đảo chiều dòng tiền?"]["parameters"]["conditions"]["boolean"][0]["value1"]
+    assert condition == "={{ $('Tách từng điều kiện').item.json.trigger.alert_type === 'flow_reversal' }}"
+    email = nodes["Gửi email đảo chiều dòng tiền"]
+    assert [target["node"] for target in wf["connections"]["Đảo chiều dòng tiền?"]["main"][0]] == [email["name"]]
+    assert email["type"] == "n8n-nodes-base.emailSend"
+    assert email["disabled"] is True
+    params = email["parameters"]
+    assert params["toEmail"] == "={{ $json.recipient.email }}"
+    assert ".item.json.trigger.entity_code" in params["subject"]
+    assert ".item.json.body.date" in params["text"]
+    assert ".item.json.trigger.reason" in params["text"]
+    assert "$env.APP_PUBLIC_URL" in params["text"]
+    assert "không phải khuyến nghị đầu tư" in params["text"]
+
+
 def test_workflow_da_sinh_khop_ma_nguon():
     """Sửa build_workflows.py mà quên chạy lại thì test này báo."""
     spec = importlib.util.spec_from_file_location(

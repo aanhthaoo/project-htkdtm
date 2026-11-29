@@ -323,6 +323,24 @@ def after_close():
 
 
 def alert_triggers():
+    trigger = "$('Tách từng điều kiện').item.json.trigger"
+    reversal_email = send_email(
+        "Gửi email đảo chiều dòng tiền",
+        2080,
+        20,
+        to="={{ $json.recipient.email }}",
+        subject="={{ 'Cảnh báo đảo chiều dòng tiền: ' + " + trigger + ".entity_code }}",
+        message=(
+            "={{ ["
+            f"'Đã ghi nhận tín hiệu đảo chiều dòng tiền cho ' + {trigger}.entity_code,"
+            "'Ngày tín hiệu: ' + $('Lấy điều kiện cảnh báo').item.json.body.date,"
+            f"'Lý do: ' + ({trigger}.reason || 'Chưa có mô tả.'),"
+            "'Xem thêm: ' + $env.APP_PUBLIC_URL,"
+            "'Thông tin chỉ phục vụ học tập, không phải khuyến nghị đầu tư.'"
+            "].join('\\n') }}"
+        ),
+    )
+    reversal_email["disabled"] = True
     nodes = [
         simple("ETL cuối phiên thành công", 0, 100, "n8n-nodes-base.executeWorkflowTrigger"),
         http(
@@ -374,6 +392,13 @@ def alert_triggers():
             "n8n-nodes-base.splitOut",
             {"fieldToSplitOut": "body.recipients", "options": {"destinationFieldName": "recipient"}},
         ),
+        if_node(
+            "Đảo chiều dòng tiền?",
+            1820,
+            100,
+            "={{ " + trigger + ".alert_type === 'flow_reversal' }}",
+        ),
+        reversal_email,
     ]
     return workflow(
         ALERT_TRIGGERS_WORKFLOW,
@@ -386,6 +411,8 @@ def alert_triggers():
             ("Cảnh báo theo phiên?", "Tra người nhận cảnh báo", 0),
             ("Tra người nhận cảnh báo", "Có người nhận?"),
             ("Có người nhận?", "Tách người nhận cảnh báo", 0),
+            ("Tách người nhận cảnh báo", "Đảo chiều dòng tiền?"),
+            ("Đảo chiều dòng tiền?", reversal_email["name"], 0),
         ),
     )
 

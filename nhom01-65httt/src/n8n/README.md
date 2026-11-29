@@ -25,6 +25,8 @@ Tin tức: job `news` (làm sạch toàn bộ tin, 30–40 phút) **không** n�
 
 Import `alert-triggers-after-close` cùng `etl-after-close` để n8n tìm được workflow con theo ID. Workflow con cần `GET /api/internal/alerts/triggers` của TV2 và chạy riêng với lần ETL, nên lỗi gọi API được ghi ở lần chạy con.
 
+Nút **Gửi email đảo chiều dòng tiền** lấy mã đối tượng, ngày tín hiệu và lý do từ kết quả TV2. Nút tắt mặc định. Dùng cùng cấu hình SMTP bên dưới để thử với người nhận thử.
+
 ### Cấu hình SMTP cho bản thử
 
 1. Đặt `SMTP_FROM_EMAIL` thành địa chỉ gửi mà máy chủ SMTP cho phép và `APP_PUBLIC_URL` thành URL của website trong `.env`. Chạy `docker compose up -d n8n` để nạp biến môi trường.
