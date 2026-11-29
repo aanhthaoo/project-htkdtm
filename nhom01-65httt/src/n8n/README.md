@@ -25,7 +25,7 @@ Tin tức: job `news` (làm sạch toàn bộ tin, 30–40 phút) **không** n�
 
 Import `alert-triggers-after-close` cùng `etl-after-close` để n8n tìm được workflow con theo ID. Workflow con cần `GET /api/internal/alerts/triggers` của TV2 và chạy riêng với lần ETL, nên lỗi gọi API được ghi ở lần chạy con.
 
-Nút **Gửi email đảo chiều dòng tiền** lấy mã đối tượng, ngày tín hiệu và lý do từ kết quả TV2. Nút tắt mặc định. Dùng cùng cấu hình SMTP bên dưới để thử với người nhận thử.
+Các nút **Gửi email đảo chiều dòng tiền** và **Gửi email tin tiêu cực** lấy mã đối tượng, ngày tín hiệu và lý do từ kết quả TV2. Email tin tiêu cực giải thích rằng cảm xúc phản ánh tin trong phiên. Cả hai nút tắt mặc định. Dùng cấu hình SMTP bên dưới để thử với người nhận thử.
 
 ### Cấu hình SMTP cho bản thử
 

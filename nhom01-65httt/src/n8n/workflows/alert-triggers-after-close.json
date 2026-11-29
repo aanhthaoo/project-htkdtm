@@ -195,6 +195,28 @@
         20
       ],
       "disabled": true
+    },
+    {
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "={{ $env.SMTP_FROM_EMAIL }}",
+        "toEmail": "={{ $json.recipient.email }}",
+        "subject": "={{ 'Cảnh báo tin tiêu cực: ' + $('Tách từng điều kiện').item.json.trigger.entity_code }}",
+        "emailFormat": "text",
+        "text": "={{ ['Đã ghi nhận tín hiệu tin tiêu cực cho ' + $('Tách từng điều kiện').item.json.trigger.entity_code,'Cảm xúc phản ánh nội dung tin trong phiên và không dự báo biến động giá.','Ngày tín hiệu: ' + $('Lấy điều kiện cảnh báo').item.json.body.date,'Lý do: ' + ($('Tách từng điều kiện').item.json.trigger.reason || 'Chưa có mô tả.'),'Xem thêm: ' + $env.APP_PUBLIC_URL,'Thông tin chỉ phục vụ học tập, không phải khuyến nghị đầu tư.'].join('\\n') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Gửi email tin tiêu cực",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2080,
+        180
+      ],
+      "disabled": true
     }
   ],
   "connections": {
@@ -280,6 +302,13 @@
         [
           {
             "node": "Gửi email đảo chiều dòng tiền",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gửi email tin tiêu cực",
             "type": "main",
             "index": 0
           }

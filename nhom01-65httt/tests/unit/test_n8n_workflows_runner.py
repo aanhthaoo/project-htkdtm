@@ -155,17 +155,26 @@ def test_alert_dispatch_splits_only_session_alerts_with_recipients():
     assert split_recipients["options"]["destinationFieldName"] == "recipient"
 
 
-def test_flow_reversal_email_uses_linked_trigger_and_recipient():
+@pytest.mark.parametrize(
+    ("port", "node_name", "subject_prefix", "body_text"),
+    [
+        (0, "Gửi email đảo chiều dòng tiền", "Cảnh báo đảo chiều dòng tiền", "tín hiệu đảo chiều dòng tiền"),
+        (1, "Gửi email tin tiêu cực", "Cảnh báo tin tiêu cực", "không dự báo biến động giá"),
+    ],
+)
+def test_session_alert_email_uses_linked_trigger_and_recipient(port, node_name, subject_prefix, body_text):
     wf = load_workflows()["alert-triggers-after-close"]
     nodes = {node["name"]: node for node in wf["nodes"]}
     condition = nodes["Đảo chiều dòng tiền?"]["parameters"]["conditions"]["boolean"][0]["value1"]
     assert condition == "={{ $('Tách từng điều kiện').item.json.trigger.alert_type === 'flow_reversal' }}"
-    email = nodes["Gửi email đảo chiều dòng tiền"]
-    assert [target["node"] for target in wf["connections"]["Đảo chiều dòng tiền?"]["main"][0]] == [email["name"]]
+    email = nodes[node_name]
+    assert [target["node"] for target in wf["connections"]["Đảo chiều dòng tiền?"]["main"][port]] == [node_name]
     assert email["type"] == "n8n-nodes-base.emailSend"
     assert email["disabled"] is True
     params = email["parameters"]
     assert params["toEmail"] == "={{ $json.recipient.email }}"
+    assert subject_prefix in params["subject"]
+    assert body_text in params["text"]
     assert ".item.json.trigger.entity_code" in params["subject"]
     assert ".item.json.body.date" in params["text"]
     assert ".item.json.trigger.reason" in params["text"]
