@@ -9,6 +9,7 @@ import DataTable from "../components/DataTable.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import Spinner from "../components/Spinner.jsx";
 import useApi from "../components/useApi.js";
+import WatchlistPanel from "./tv2/WatchlistPanel.jsx";
 
 // Trang tài khoản + danh sách theo dõi (mẫu dùng API thật; TV4 hoàn thiện giao diện)
 export default function Account() {
@@ -80,6 +81,9 @@ export default function Account() {
             ]}
           />
         )}
+      </Card>
+      <Card title="Cảnh báo">
+        <WatchlistPanel />
       </Card>
     </div>
   );

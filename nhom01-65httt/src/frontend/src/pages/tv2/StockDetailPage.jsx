@@ -77,6 +77,17 @@ export default function StockDetailPage() {
 
   const d = detail.data;
   const cluster = getClusterLabel(d.cluster_label);
+  const flowRows = flow.data
+    ? Object.values(
+        flow.data.items.reduce((acc, item) => {
+          if (!acc[item.date]) acc[item.date] = { date: item.date };
+          if (item.investor_type === "FOREIGN") acc[item.date].foreign_net_bn = item.net_bn;
+          if (item.investor_type === "PROP") acc[item.date].proprietary_net_bn = item.net_bn;
+          if (item.investor_type === "OTHER_DOMESTIC") acc[item.date].retail_net_bn = item.net_bn;
+          return acc;
+        }, {})
+      ).reverse()
+    : [];
 
   return (
     <div className="space-y-6 p-4">
@@ -168,7 +179,7 @@ export default function StockDetailPage() {
         {flow.data && (
           <DataTable
             rowKey="date"
-            rows={flow.data.items.slice().reverse()}
+            rows={flowRows}
             columns={[
               { key: "date", label: "Ngày" },
               {
