@@ -56,7 +56,9 @@
     {
       "parameters": {
         "fieldToSplitOut": "body.recipients",
-        "options": {}
+        "options": {
+          "destinationFieldName": "recipient"
+        }
       },
       "name": "Tách từng người nhận",
       "type": "n8n-nodes-base.splitOut",
@@ -67,14 +69,26 @@
       ]
     },
     {
-      "parameters": {},
-      "name": "Gửi email (TV5 thay bằng nút Send Email/SMTP)",
-      "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "={{ $env.SMTP_FROM_EMAIL }}",
+        "toEmail": "={{ $json.recipient.email }}",
+        "subject": "Bản thử cảnh báo đầu tư",
+        "emailFormat": "text",
+        "text": "={{ 'Đây là email kiểm thử cảnh báo.\\n' + $env.APP_PUBLIC_URL + '\\nThông tin chỉ phục vụ học tập, không phải khuyến nghị đầu tư.' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Gửi email SMTP",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
       "position": [
         780,
         100
-      ]
+      ],
+      "disabled": true
     },
     {
       "parameters": {
@@ -120,14 +134,14 @@
       "main": [
         [
           {
-            "node": "Gửi email (TV5 thay bằng nút Send Email/SMTP)",
+            "node": "Gửi email SMTP",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Gửi email (TV5 thay bằng nút Send Email/SMTP)": {
+    "Gửi email SMTP": {
       "main": [
         [
           {

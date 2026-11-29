@@ -1,0 +1,377 @@
+{
+  "id": "weekly-digest-after-close",
+  "name": "Bản tin cuối tuần - Sau ETL thứ Sáu",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "ETL thứ Sáu thành công",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "digest-date",
+              "name": "date",
+              "value": "={{ DateTime.fromISO($json.started_at).setZone('Asia/Ho_Chi_Minh').toISODate() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Ghi ngày bản tin",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.BACKEND_URL }}/api/internal/alerts/triggers",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Service-Key",
+              "value": "={{ $env.SERVICE_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": false
+            }
+          },
+          "timeout": 30000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "date",
+              "value": "={{ $json.date }}"
+            }
+          ]
+        }
+      },
+      "name": "Lấy điều kiện bản tin",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "body.items",
+        "options": {
+          "destinationFieldName": "trigger"
+        }
+      },
+      "name": "Tách từng đối tượng bản tin",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        780,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.trigger.alert_type === 'weekly_digest' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "Bản tin tuần?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.BACKEND_URL }}/api/internal/digest",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Service-Key",
+              "value": "={{ $env.SERVICE_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": false
+            }
+          },
+          "timeout": 30000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "entity_type",
+              "value": "={{ $json.trigger.entity_type }}"
+            },
+            {
+              "name": "entity_code",
+              "value": "={{ $json.trigger.entity_code }}"
+            }
+          ]
+        }
+      },
+      "name": "Lấy nội dung bản tin",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1300,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.BACKEND_URL }}/api/internal/alerts/dispatch",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Service-Key",
+              "value": "={{ $env.SERVICE_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": false
+            }
+          },
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ alert_type: $('Tách từng đối tượng bản tin').item.json.trigger.alert_type, entity_type: $('Tách từng đối tượng bản tin').item.json.trigger.entity_type, entity_code: $('Tách từng đối tượng bản tin').item.json.trigger.entity_code }) }}"
+      },
+      "name": "Tra người nhận bản tin",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.body.recipients.length > 0 }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "Có người nhận bản tin?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "body.recipients",
+        "options": {
+          "destinationFieldName": "recipient"
+        }
+      },
+      "name": "Tách người nhận bản tin",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "function cleanText(value) {\n  return typeof value === \"string\" ? value.trim() : \"\";\n}\n\nfunction textItems(values) {\n  return Array.isArray(values) ? values.map(cleanText).filter(Boolean) : [];\n}\n\nfunction section(title, items) {\n  const content = items.length ? items.map((item) => `- ${item}`).join(\"\\n\") : \"Chưa có dữ liệu.\";\n  return `${title}\\n${content}`;\n}\n\nfunction modelSection(title, values, baseline) {\n  const comparison = cleanText(baseline);\n  if (!comparison) return `${title}\\nChưa có dữ liệu đối chiếu với mô hình cơ sở.`;\n  return `${section(title, textItems(values))}\\nMô hình cơ sở: ${comparison}`;\n}\n\nfunction headlines(news) {\n  if (!Array.isArray(news)) return [];\n  return news\n    .filter((article) => cleanText(article?.title))\n    .map((article) => [article.title.trim(), cleanText(article.source), cleanText(article.url)]\n      .filter(Boolean)\n      .join(\" · \"));\n}\n\nreturn $input.all().map((item, index) => {\n  const digest = $(\"Lấy nội dung bản tin\").itemMatching(index).json.body ?? {};\n  const { entity_code: entityCode } = $(\"Tách từng đối tượng bản tin\").itemMatching(index).json.trigger;\n  const { date } = $(\"Ghi ngày bản tin\").itemMatching(index).json;\n\n  return {\n    json: {\n      to: item.json.recipient.email,\n      subject: `Bản tin cuối tuần – ${entityCode} – ${date}`,\n      message: [\n        section(\"Ngành nổi bật\", textItems(digest.top_sectors)),\n        modelSection(\"Dự báo tuần tới\", digest.forecast, digest.forecast_baseline),\n        modelSection(\"Khuyến nghị nổi bật\", digest.recommendations, digest.recommendations_baseline),\n        section(\"Tin nổi bật\", headlines(digest.highlights)),\n      ].join(\"\\n\\n\"),\n    },\n    pairedItem: { item: index },\n  };\n});\n"
+      },
+      "name": "Soạn email bản tin",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2340,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "={{ $env.SMTP_FROM_EMAIL }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.message + '\\n\\nXem thêm: ' + $env.APP_PUBLIC_URL + '\\nThông tin chỉ phục vụ học tập, không phải khuyến nghị đầu tư.' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Gửi email bản tin",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2600,
+        100
+      ],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "ETL thứ Sáu thành công": {
+      "main": [
+        [
+          {
+            "node": "Ghi ngày bản tin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi ngày bản tin": {
+      "main": [
+        [
+          {
+            "node": "Lấy điều kiện bản tin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lấy điều kiện bản tin": {
+      "main": [
+        [
+          {
+            "node": "Tách từng đối tượng bản tin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tách từng đối tượng bản tin": {
+      "main": [
+        [
+          {
+            "node": "Bản tin tuần?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bản tin tuần?": {
+      "main": [
+        [
+          {
+            "node": "Lấy nội dung bản tin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lấy nội dung bản tin": {
+      "main": [
+        [
+          {
+            "node": "Tra người nhận bản tin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tra người nhận bản tin": {
+      "main": [
+        [
+          {
+            "node": "Có người nhận bản tin?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Có người nhận bản tin?": {
+      "main": [
+        [
+          {
+            "node": "Tách người nhận bản tin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tách người nhận bản tin": {
+      "main": [
+        [
+          {
+            "node": "Soạn email bản tin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Soạn email bản tin": {
+      "main": [
+        [
+          {
+            "node": "Gửi email bản tin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "pinData": {}
+}
