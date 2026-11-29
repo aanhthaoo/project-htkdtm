@@ -1,0 +1,27 @@
+# Bàn giao kiểm thử TV5 · Nguyễn Văn Quang
+
+Vòng kiểm tra ngày 29–30/11/2026 trên nhánh Integration. Kho cục bộ có 1.839 mã, 2.487.026 dòng giá và 315.957 bài. Dữ liệu giá phủ từ 01/09/2020 đến 25/11/2026. Các số này lấy từ mục 2 của `python -m handover.check`.
+
+| Phạm vi | Kết quả quan sát | Người tiếp nhận / điều kiện đóng |
+|---|---|---|
+| API tin tức, chuỗi vĩ mô và tương quan | Contract xuất từ FastAPI đã bổ sung kỳ tháng, ngày công bố và mô tả tương quan. Test so sánh bản xuất với API đạt. | TV5 bàn giao contract cho TV1 |
+| Hồi quy độc lập dịch vụ | 202 pytest đạt, 121 smoke bị loại theo cấu hình mặc định. Vitest đạt 30/30; Node đạt 14/14 ca về dispatch và email. | TV5 |
+| Tập kiểm định cảm xúc | `python -m ml.sentiment_check --no-db` báo 390/390 dòng trống `label_human`. Chưa thể tính accuracy, F1, Cohen’s κ hay ma trận nhầm trên nhãn người. | Quang gán mù đủ 390 bài; người thứ hai gán độc lập 100 bài đầu. TV1 nhận tệp chuẩn và kết quả đo. |
+| Cảnh báo theo phiên và bản tin tuần | Trên nhánh hiện tại, OpenAPI chưa có hai GET nội bộ `/api/internal/alerts/triggers` và `/api/internal/digest`. Các ca Node kiểm tra cả đầu vào rỗng và nội dung email. | TV2 cung cấp API; TV5 chạy lại qua webhook, ghi ID execution và số thư trong hộp SMTP thử. |
+| Giao diện điện thoại | Chrome ở 390 px hiển thị tiêu đề Tổng quan và Tin tức, không tràn ngang ở hai trang này. Khách mở Vĩ mô được chuyển tới Đăng nhập. | TV5 kiểm tra lại khi tích hợp các trang của nhóm. |
+| Checklist trình duyệt toàn hệ thống | Cần xác nhận đăng ký, đăng xuất, hết hạn token, lọc dashboard nhúng, thêm/xóa mã, dự báo 19 ngành, thay đổi vai trò và nhật ký qua màn hình quản trị. | TV2–TV4 phụ trách trang tương ứng, TV5 tổng hợp theo [mục 5](kiem_thu_tu_dau.md). |
+
+## Tái hiện
+
+Đã nạp 7 workflow vào n8n cục bộ. Gửi job `tv5-test-invalid-job` tới webhook trả HTTP 502 như dự kiến; n8n ghi execution 1 và 2 thành công. Webhook đã được tắt lại sau phép thử. SMTP tắt trong lần chạy này.
+
+Trên stack đã khởi động, mục 1 của `handover.check` xác nhận 5 dịch vụ HTTP và PostgreSQL hoạt động. Mục 4 đạt 37 ca, mục 5 đạt 3 ca đối chiếu contract và mục 8 đạt 42 ca mẫu. Mục 7 chỉ xác nhận có tệp và hướng dẫn gán nhãn. Ở mục 6, kho mô hình có 21 ca đạt và 1 ca lỗi; 6 ca API mô hình đạt. TV1 tiếp nhận phần kho mô hình. Mục 3 ghi nhận Superset trả HTTP 400 khi tài khoản đọc thiếu quyền trên schema `dw`; đã áp lại quyền trong `src/database/init/02-schemas.sql` cho kho cục bộ.
+
+Chạy `pytest -q` và `node --test tests/unit/test_n8n_alert_dispatch.cjs` từ thư mục nhóm; chạy `npm test` trong `src/frontend`. Từ `src`, chạy `python -m handover.check --frontend http://127.0.0.1:15173 --superset http://127.0.0.1:18088` trên cấu hình cục bộ này. Khi đọc kết quả, kiểm tra số ca thực chạy ở từng mục vì pytest có thể trả thành công khi tất cả ca đều bị bỏ qua.
+
+## Tài liệu bàn giao
+
+- TV1 nhận [quy trình kiểm định nhãn](huong_dan_gan_nhan_cam_xuc.md). Sau khi hai người hoàn tất, ghép lượt thứ hai theo mã bài rồi chạy `python -m ml.sentiment_check <tệp>.csv --json ket_qua.json` trong `src`.
+- TV3 có thể nhúng `NewsHighlights` từ `src/frontend/src/components/NewsHighlights.jsx`.
+- TV4 nhận [năm sơ đồ, mỗi sơ đồ có nguồn draw.io và ảnh SVG](so_do/) cùng [slide PDF 9 trang](slide_tv5.pdf) và [bản HTML để chỉnh sửa](slide_tv5.html). Insight trên slide lấy từ kết quả GĐ1 và chờ TV1 chốt bản cuối.
+- TV5 dùng [kịch bản thử ba workflow](../src/n8n/README.md) để ghi kết quả gửi email sau khi có API và hộp thư thử.

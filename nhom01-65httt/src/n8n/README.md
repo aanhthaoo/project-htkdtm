@@ -96,7 +96,7 @@ Ghi kết quả của mỗi ca kèm ID lần chạy n8n, mã sự kiện ETL n�
 
 - Từ thư mục `nhom01-65httt/`, chạy `python -m pytest tests/unit/test_n8n_workflows_runner.py` để kiểm tra cấu trúc ba workflow gửi email, cấu hình HTTP nội bộ và đối chiếu toàn bộ JSON sinh lại trong thư mục tạm với các tệp đã lưu.
 - Từ thư mục `nhom01-65httt/`, chạy `node --test tests/unit/test_n8n_alert_dispatch.cjs` để kiểm tra payload, truy vấn bản tin, nhánh người nhận và nội dung email với dữ liệu giả lập.
-- Kiểm thử đầu cuối ba luồng cần n8n đang chạy, backend thử và hộp thư SMTP thử. Tại lần kiểm tra này, Docker Engine chưa chạy và hai endpoint TV2 `/api/internal/alerts/triggers`, `/api/internal/digest` chưa có trên nhánh, nên chưa có kết quả SMTP đầu cuối.
+- Vòng nghiệm thu TV5 đã nạp 7 workflow vào n8n cục bộ. Webhook chạy lại với job thử không hợp lệ trả HTTP 502. Hai execution của lần thử có ID 1 và 2; webhook đã được tắt lại. Hai API TV2 và hộp thư SMTP thử vẫn cần cho nghiệm thu email. Xem [nhật ký kiểm thử](../../docs/loi_kiem_thu.md).
 
 ## Thêm workflow mới (TV5)
 
