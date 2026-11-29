@@ -21,6 +21,7 @@ Workflow đọc biến môi trường của n8n (đặt trong `docker-compose.ym
 | `alert-dispatch-sample` | `POST /webhook/alert-dispatch` | **Mẫu cho TV5:** lấy người đăng ký cảnh báo và đếm số người nhận khi chạy thử. Nút Send Email (SMTP) tắt sẵn. | tắt |
 | `alert-triggers-after-close` | Workflow con của `etl-after-close` sau khi job thành công | Lấy điều kiện theo ngày bắt đầu ETL (giờ Việt Nam), tra người nhận cho đảo chiều dòng tiền và tin tiêu cực, bỏ qua điều kiện có danh sách người nhận rỗng. | gọi từ workflow cha |
 | `weekly-digest-after-close` | Workflow con của `etl-after-close` khi job bắt đầu vào thứ Sáu (giờ Việt Nam) và thành công | Lấy nội dung, tra người nhận và soạn email bản tin tuần theo từng đối tượng đăng ký. Nút SMTP tắt sẵn. | gọi từ workflow cha |
+| `etl-failure-notification` | Workflow con nhận dữ liệu lỗi ETL | Soạn email cho quản trị viên với tên job, giai đoạn, mã lần chạy và mã nhật ký lỗi nếu có. | nút SMTP tắt sẵn |
 
 Tin tức: job `news` (làm sạch toàn bộ tin, 30–40 phút) **không** nằm trong `after_close`; chạy riêng (ví dụ ban đêm) bằng webhook hoặc thêm workflow lịch riêng.
 
@@ -45,11 +46,13 @@ Mẫu email đang được kiểm thử với định dạng phản hồi dự k
 2. Tạo credential **SMTP** trong n8n bằng thông tin máy chủ và tài khoản thử. Chọn credential đó tại nút **Gửi email SMTP** sau khi import workflow.
 3. Bật nút gửi email trong môi trường thử có danh sách người nhận thử. Khi nút tắt, trường `dispatched` là số người nhận đi qua workflow.
 
+Workflow báo lỗi ETL nhận `job`, `stage` (`start` hoặc `run`) và các mã `run_id`, `event_id` nếu có. Đặt `ETL_ALERT_EMAIL_TO` trong `.env` cho người nhận thử và chọn credential SMTP ở nút **Gửi email lỗi ETL**. Email trỏ đến trang quản trị để xem chi tiết lỗi.
+
 ## Kiểm thử đã làm
 - Chạy job `after_close` qua webhook: giá và khối ngoại mới (23/11 → 25/11) vào `raw` rồi `dw`; 4 bước (`daily` 40 giây, `dbt_run` 84 giây, `dbt_test` 17 giây, `quality` 8 giây) đều thành công.
 - Kịch bản lỗi: gọi job không tồn tại, n8n ghi một dòng `failed` (trigger `n8n`) vào `app.etl_runs` và trả 502.
 - Cấu trúc workflow được kiểm tra tự động (`tests/unit/test_n8n_workflows_runner.py`): nút hợp lệ, mọi gọi HTTP mang khóa dịch vụ, địa chỉ lấy từ biến môi trường, không có mật khẩu ghi cứng.
-- Từ thư mục `nhom01-65httt/`, chạy `node --test tests/unit/test_n8n_alert_dispatch.cjs` để kiểm tra payload, truy vấn nội dung bản tin và nhánh người nhận với phản hồi giả lập của backend.
+- Từ thư mục `nhom01-65httt/`, chạy `node --test tests/unit/test_n8n_alert_dispatch.cjs` để kiểm tra payload, truy vấn bản tin, nhánh người nhận và nội dung email với dữ liệu giả lập.
 
 ## Thêm workflow mới (TV5)
 Thêm hàm sinh vào `build_workflows.py` (mẫu: `alert_sample`), đăng ký trong `main()`, thêm id vào bảng trên và test `test_co_du_workflow`. Hoặc dựng trong giao diện n8n, xuất JSON vào thư mục `workflows/`.

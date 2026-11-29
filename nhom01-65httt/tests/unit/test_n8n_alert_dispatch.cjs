@@ -3,6 +3,7 @@ const { test } = require("node:test");
 const { runInNewContext } = require("node:vm");
 const workflow = require("../../src/n8n/workflows/alert-triggers-after-close.json");
 const weeklyDigest = require("../../src/n8n/workflows/weekly-digest-after-close.json");
+const etlFailure = require("../../src/n8n/workflows/etl-failure-notification.json");
 
 const nodes = new Map(workflow.nodes.map((node) => [node.name, node]));
 
@@ -183,4 +184,33 @@ test("giữ SMTP bản tin tắt mặc định và thêm liên kết website cù
   });
   assert.match(message, /^Nội dung thử\n\nXem thêm: https:\/\/example\.com\n/);
   assert.match(message, /không phải khuyến nghị đầu tư\.$/);
+});
+
+test("soạn email lỗi ETL với mã tra cứu và không đưa nhật ký thô vào email", () => {
+  const email = etlFailure.nodes.find(({ type }) => type === "n8n-nodes-base.emailSend");
+  assert.equal(etlFailure.active, false);
+  assert.equal(email.disabled, true);
+  assert.equal(email.credentials, undefined);
+  assert.equal(etlFailure.connections["Nhận thông tin lỗi ETL"].main[0][0].node, email.name);
+
+  const env = { ETL_ALERT_EMAIL_TO: "admin@example.com", APP_PUBLIC_URL: "https://example.com/" };
+  const failedRun = {
+    job: "after_close", stage: "run", run_id: 17, event_id: 21, log_tail: "Chi tiết lỗi nội bộ",
+  };
+  assert.equal(evaluate(email.parameters.toEmail, failedRun, {}, env), "admin@example.com");
+  assert.equal(evaluate(email.parameters.subject, failedRun, {}, env), "[ETL] Job thất bại: after_close");
+  const message = evaluate(email.parameters.text, failedRun, {}, env);
+  assert.match(message, /Giai đoạn: Thực thi job/);
+  assert.match(message, /Mã lần chạy: 17\nMã nhật ký lỗi: 21/);
+  assert.match(message, /https:\/\/example\.com\/admin/);
+  assert.doesNotMatch(message, /Chi tiết lỗi nội bộ/);
+});
+
+test("soạn email lỗi khởi động ETL khi chưa có mã lần chạy", () => {
+  const email = etlFailure.nodes.find(({ type }) => type === "n8n-nodes-base.emailSend");
+  const message = evaluate(email.parameters.text, { job: "rss", stage: "start", event_id: 35 }, {}, {
+    APP_PUBLIC_URL: "https://example.com",
+  });
+  assert.match(message, /Job: rss\nGiai đoạn: Khởi động job/);
+  assert.match(message, /Mã lần chạy: Chưa có\nMã nhật ký lỗi: 35/);
 });

@@ -140,6 +140,7 @@ services:
       BACKEND_URL: http://backend:8000
       SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-}
+      ETL_ALERT_EMAIL_TO: ${ETL_ALERT_EMAIL_TO:-}
       N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
     ports:
       - "127.0.0.1:${N8N_PORT:-5678}:5678"

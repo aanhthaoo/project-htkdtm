@@ -165,6 +165,7 @@ RUNNER = "={{ $env.ETL_RUNNER_URL }}"
 BACKEND = "={{ $env.BACKEND_URL }}"
 ALERT_TRIGGERS_WORKFLOW = "alert-triggers-after-close"
 WEEKLY_DIGEST_WORKFLOW = "weekly-digest-after-close"
+ETL_FAILURE_WORKFLOW = "etl-failure-notification"
 ETL_START_LOCAL = "DateTime.fromISO($json.started_at).setZone('Asia/Ho_Chi_Minh')"
 ETL_BUSINESS_DATE = "={{ " + ETL_START_LOCAL + ".toISODate() }}"
 OK_START = "={{ [202, 409].includes($json.statusCode) }}"  # 202 đã nhận, 409 đang bận (bình thường với lịch theo giờ)
@@ -628,6 +629,34 @@ def rerun_webhook():
     return wf
 
 
+def etl_failure_notification():
+    trigger = simple("Nhận thông tin lỗi ETL", 0, 100, "n8n-nodes-base.executeWorkflowTrigger")
+    email = send_email(
+        "Gửi email lỗi ETL",
+        260,
+        100,
+        to="={{ $env.ETL_ALERT_EMAIL_TO }}",
+        subject="={{ '[ETL] Job thất bại: ' + $json.job }}",
+        message=(
+            "={{ ["
+            "'Job: ' + $json.job,"
+            "'Giai đoạn: ' + (({ start: 'Khởi động job', run: 'Thực thi job' })[$json.stage] || 'Chưa xác định'),"
+            "'Mã lần chạy: ' + ($json.run_id ?? 'Chưa có'),"
+            "'Mã nhật ký lỗi: ' + ($json.event_id ?? 'Chưa có'),"
+            "'Xem nhật ký tại: ' + $env.APP_PUBLIC_URL.replace(/\\/+$/, '') + '/admin',"
+            "'Thông tin chỉ phục vụ học tập, không phải khuyến nghị đầu tư.'"
+            "].join('\\n') }}"
+        ),
+    )
+    email["disabled"] = True
+    return workflow(
+        ETL_FAILURE_WORKFLOW,
+        "ETL - Báo lỗi cho quản trị viên",
+        [trigger, email],
+        link((trigger["name"], email["name"])),
+    )
+
+
 def alert_sample():
     email = send_email(
         "Gửi email SMTP",
@@ -703,7 +732,15 @@ def alert_sample():
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    for wf in (hourly(), after_close(), rerun_webhook(), alert_sample(), alert_triggers(), weekly_digest()):
+    for wf in (
+        hourly(),
+        after_close(),
+        rerun_webhook(),
+        alert_sample(),
+        alert_triggers(),
+        weekly_digest(),
+        etl_failure_notification(),
+    ):
         path = OUT / f"{wf['id']}.json"
         path.write_text(json.dumps(wf, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"Đã ghi {path.name}: {len(wf['nodes'])} nút")

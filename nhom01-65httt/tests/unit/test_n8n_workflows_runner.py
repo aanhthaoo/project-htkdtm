@@ -25,6 +25,7 @@ WORKFLOW_IDS = {
     "alert-dispatch-sample",
     "alert-triggers-after-close",
     "weekly-digest-after-close",
+    "etl-failure-notification",
 }
 
 
@@ -238,6 +239,7 @@ def test_workflow_da_sinh_khop_ma_nguon():
             mod.alert_sample(),
             mod.alert_triggers(),
             mod.weekly_digest(),
+            mod.etl_failure_notification(),
         )
     }
     assert json.loads(json.dumps(generated)) == load_workflows()
