@@ -8,6 +8,7 @@ import PageHeader from "../components/PageHeader.jsx";
 import Spinner from "../components/Spinner.jsx";
 import useApi from "../components/useApi.js";
 import ProfileForm from "./tv4/ProfileForm.jsx";
+import ChangePasswordForm from "./tv4/ChangePasswordForm.jsx";
 
 // Trang tài khoản + danh sách theo dõi (mẫu dùng API thật; TV4 hoàn thiện giao diện)
 export default function Account() {
@@ -36,6 +37,7 @@ export default function Account() {
     <div className="space-y-4">
       <PageHeader title="Tài khoản" />
       <ProfileForm />
+      <ChangePasswordForm />
       <Card title="Danh sách theo dõi">
         <form onSubmit={add} className="mb-3 flex gap-2">
           <input
