@@ -65,6 +65,25 @@ def test_workflow_khong_chua_bi_mat_ghi_cung():
     assert "password" not in text.lower() and "localhost" not in text and "127.0.0.1" not in text
 
 
+def test_alert_sample_has_disabled_smtp_node_for_each_recipient():
+    wf = load_workflows()["alert-dispatch-sample"]
+    assert wf["active"] is False
+    nodes = {node["name"]: node for node in wf["nodes"]}
+    split = nodes["Tách từng người nhận"]
+    email = nodes["Gửi email SMTP"]
+    assert split["parameters"]["fieldToSplitOut"] == "body.recipients"
+    assert split["parameters"]["options"]["destinationFieldName"] == "recipient"
+    assert wf["connections"][split["name"]]["main"][0][0]["node"] == email["name"]
+    assert email["type"] == "n8n-nodes-base.emailSend"
+    assert email["typeVersion"] == 2.1
+    assert email["disabled"] is True
+    assert "credentials" not in email
+    params = email["parameters"]
+    assert params["fromEmail"] == "={{ $env.SMTP_FROM_EMAIL }}"
+    assert params["toEmail"] == "={{ $json.recipient.email }}"
+    assert "$env.APP_PUBLIC_URL" in params["text"]
+
+
 def test_workflow_sau_phien_co_vong_cho_va_xu_ly_loi():
     wf = load_workflows()["etl-after-close"]
     conn = wf["connections"]

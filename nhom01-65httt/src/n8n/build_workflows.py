@@ -67,6 +67,27 @@ def simple(name, x, y, type_, params=None, version=1):
     }
 
 
+def send_email(name, x, y, *, to, subject, message):
+    """Tạo nút Send Email. Chọn credential SMTP trên n8n sau khi import."""
+    return simple(
+        name,
+        x,
+        y,
+        "n8n-nodes-base.emailSend",
+        {
+            "resource": "email",
+            "operation": "send",
+            "fromEmail": "={{ $env.SMTP_FROM_EMAIL }}",
+            "toEmail": to,
+            "subject": subject,
+            "emailFormat": "text",
+            "text": message,
+            "options": {"appendAttribution": False},
+        },
+        2.1,
+    )
+
+
 def link(*pairs):
     """link(("A", "B"), ("B", "C", 1)) -> connections; phần tử thứ 3 là chỉ số cổng ra (0 = đúng, 1 = sai)."""
     out: dict = {}
@@ -354,6 +375,19 @@ def rerun_webhook():
 
 
 def alert_sample():
+    email = send_email(
+        "Gửi email SMTP",
+        780,
+        100,
+        to="={{ $json.recipient.email }}",
+        subject="Bản thử cảnh báo đầu tư",
+        message=(
+            "={{ 'Đây là email kiểm thử cảnh báo.\\n'"
+            " + $env.APP_PUBLIC_URL"
+            " + '\\nThông tin chỉ phục vụ học tập, không phải khuyến nghị đầu tư.' }}"
+        ),
+    )
+    email["disabled"] = True
     nodes = [
         simple(
             "Webhook cảnh báo",
@@ -383,15 +417,10 @@ def alert_sample():
             520,
             100,
             "n8n-nodes-base.splitOut",
-            {"fieldToSplitOut": "body.recipients", "options": {}},
+            {"fieldToSplitOut": "body.recipients", "options": {"destinationFieldName": "recipient"}},
             1,
         ),
-        simple(
-            "Gửi email (TV5 thay bằng nút Send Email/SMTP)",
-            780,
-            100,
-            "n8n-nodes-base.noOp",
-        ),
+        email,
         simple(
             "Trả kết quả",
             1040,
@@ -408,8 +437,8 @@ def alert_sample():
     links = link(
         ("Webhook cảnh báo", "Lấy người đăng ký"),
         ("Lấy người đăng ký", "Tách từng người nhận"),
-        ("Tách từng người nhận", "Gửi email (TV5 thay bằng nút Send Email/SMTP)"),
-        ("Gửi email (TV5 thay bằng nút Send Email/SMTP)", "Trả kết quả"),
+        ("Tách từng người nhận", email["name"]),
+        (email["name"], "Trả kết quả"),
     )
     wf = workflow(
         "alert-dispatch-sample", "Mẫu - Gửi cảnh báo email (TV5 hoàn thiện)", nodes, links

@@ -18,9 +18,15 @@ Workflow đọc biến môi trường của n8n (đặt trong `docker-compose.ym
 | `etl-hourly` | Mỗi giờ + nút chạy thủ công | Gọi bộ chạy ETL job `rss`; nếu nguồn lỗi, ghi sự kiện lỗi vào `app.etl_runs` | bật |
 | `etl-after-close` | 15h30 thứ Hai–thứ Sáu + nút chạy thủ công | Job `after_close`: cập nhật giá, khối ngoại, tự doanh, VN-Index, quốc tế, tin → `dbt run` → `dbt test` → kiểm tra chất lượng. Chờ và đọc trạng thái mỗi 60 giây; lỗi thì ghi nhật ký | bật |
 | `etl-rerun-webhook` | `POST /webhook/etl-run` body `{"job": "..."}` | Chạy lại thủ công một job; lỗi thì ghi nhật ký và trả 502 | bật |
-| `alert-dispatch-sample` | `POST /webhook/alert-dispatch` | **Mẫu cho TV5:** lấy người đăng ký cảnh báo từ backend, tách từng người; nút "Gửi email" đang là `NoOp`, TV5 thay bằng nút Send Email (SMTP) | tắt |
+| `alert-dispatch-sample` | `POST /webhook/alert-dispatch` | **Mẫu cho TV5:** lấy người đăng ký cảnh báo và đếm số người nhận khi chạy thử. Nút Send Email (SMTP) tắt sẵn. | tắt |
 
 Tin tức: job `news` (làm sạch toàn bộ tin, 30–40 phút) **không** nằm trong `after_close`; chạy riêng (ví dụ ban đêm) bằng webhook hoặc thêm workflow lịch riêng.
+
+### Cấu hình SMTP cho bản thử
+
+1. Đặt `SMTP_FROM_EMAIL` thành địa chỉ gửi mà máy chủ SMTP cho phép và `APP_PUBLIC_URL` thành URL của website trong `.env`. Chạy `docker compose up -d n8n` để nạp biến môi trường.
+2. Tạo credential **SMTP** trong n8n bằng thông tin máy chủ và tài khoản thử. Chọn credential đó tại nút **Gửi email SMTP** sau khi import workflow.
+3. Bật nút gửi email trong môi trường thử có danh sách người nhận thử. Khi nút tắt, trường `dispatched` là số người nhận đi qua workflow.
 
 ## Kiểm thử đã làm
 - Chạy job `after_close` qua webhook: giá và khối ngoại mới (23/11 → 25/11) vào `raw` rồi `dw`; 4 bước (`daily` 40 giây, `dbt_run` 84 giây, `dbt_test` 17 giây, `quality` 8 giây) đều thành công.
