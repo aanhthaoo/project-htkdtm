@@ -20,11 +20,11 @@ Workflow đọc biến môi trường của n8n (đặt trong `docker-compose.ym
 | `etl-rerun-webhook` | `POST /webhook/etl-run` body `{"job": "..."}` | Chạy lại thủ công một job; lỗi thì ghi nhật ký và trả 502 | bật |
 | `alert-dispatch-sample` | `POST /webhook/alert-dispatch` | **Mẫu cho TV5:** lấy người đăng ký cảnh báo và đếm số người nhận khi chạy thử. Nút Send Email (SMTP) tắt sẵn. | tắt |
 | `alert-triggers-after-close` | Workflow con của `etl-after-close` sau khi job thành công | Lấy điều kiện theo ngày bắt đầu ETL (giờ Việt Nam), tra người nhận cho đảo chiều dòng tiền và tin tiêu cực, bỏ qua điều kiện có danh sách người nhận rỗng. | gọi từ workflow cha |
-| `weekly-digest-after-close` | Workflow con của `etl-after-close` khi job bắt đầu vào thứ Sáu (giờ Việt Nam) và thành công | Chuẩn bị ngày nghiệp vụ cho bản tin cuối tuần. | gọi từ workflow cha |
+| `weekly-digest-after-close` | Workflow con của `etl-after-close` khi job bắt đầu vào thứ Sáu (giờ Việt Nam) và thành công | Lấy nội dung và tra người nhận cho từng đối tượng đăng ký bản tin tuần. | gọi từ workflow cha |
 
 Tin tức: job `news` (làm sạch toàn bộ tin, 30–40 phút) **không** nằm trong `after_close`; chạy riêng (ví dụ ban đêm) bằng webhook hoặc thêm workflow lịch riêng.
 
-Import `alert-triggers-after-close` và `weekly-digest-after-close` cùng `etl-after-close` để n8n tìm được workflow con theo ID. Luồng cảnh báo cần `GET /api/internal/alerts/triggers` của TV2. Các workflow con chạy riêng với lần ETL.
+Import `alert-triggers-after-close` và `weekly-digest-after-close` cùng `etl-after-close` để n8n tìm được workflow con theo ID. Cả hai luồng dùng `GET /api/internal/alerts/triggers` của TV2. Bản tin gọi thêm `GET /api/internal/digest` theo mã cổ phiếu hoặc mã ngành, sau đó tra người nhận qua `POST /api/internal/alerts/dispatch`. Các workflow con chạy riêng với lần ETL.
 
 Các nút **Gửi email đảo chiều dòng tiền** và **Gửi email tin tiêu cực** lấy mã đối tượng, ngày tín hiệu và lý do từ kết quả TV2. Email tin tiêu cực giải thích rằng cảm xúc phản ánh tin trong phiên. Cả hai nút tắt mặc định. Dùng cấu hình SMTP bên dưới để thử với người nhận thử.
 
@@ -38,7 +38,7 @@ Các nút **Gửi email đảo chiều dòng tiền** và **Gửi email tin tiê
 - Chạy job `after_close` qua webhook: giá và khối ngoại mới (23/11 → 25/11) vào `raw` rồi `dw`; 4 bước (`daily` 40 giây, `dbt_run` 84 giây, `dbt_test` 17 giây, `quality` 8 giây) đều thành công.
 - Kịch bản lỗi: gọi job không tồn tại, n8n ghi một dòng `failed` (trigger `n8n`) vào `app.etl_runs` và trả 502.
 - Cấu trúc workflow được kiểm tra tự động (`tests/unit/test_n8n_workflows_runner.py`): nút hợp lệ, mọi gọi HTTP mang khóa dịch vụ, địa chỉ lấy từ biến môi trường, không có mật khẩu ghi cứng.
-- Từ thư mục `nhom01-65httt/`, chạy `node --test tests/unit/test_n8n_alert_dispatch.cjs` để kiểm tra payload và nhánh người nhận với phản hồi giả lập của backend.
+- Từ thư mục `nhom01-65httt/`, chạy `node --test tests/unit/test_n8n_alert_dispatch.cjs` để kiểm tra payload, truy vấn nội dung bản tin và nhánh người nhận với phản hồi giả lập của backend.
 
 ## Thêm workflow mới (TV5)
 Thêm hàm sinh vào `build_workflows.py` (mẫu: `alert_sample`), đăng ký trong `main()`, thêm id vào bảng trên và test `test_co_du_workflow`. Hoặc dựng trong giao diện n8n, xuất JSON vào thư mục `workflows/`.

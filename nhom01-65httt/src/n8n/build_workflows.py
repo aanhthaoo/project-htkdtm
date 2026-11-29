@@ -47,6 +47,38 @@ def http(
     return node
 
 
+def fetch_alert_triggers(name, x, y, date):
+    return http(
+        name,
+        x,
+        y,
+        "GET",
+        BACKEND + "/api/internal/alerts/triggers",
+        query={"date": date},
+        never_error=False,
+        continue_on_error=False,
+    )
+
+
+def dispatch_alert(name, x, y, trigger):
+    return http(
+        name,
+        x,
+        y,
+        "POST",
+        BACKEND + "/api/internal/alerts/dispatch",
+        body=(
+            "={{ JSON.stringify({"
+            f" alert_type: {trigger}.alert_type,"
+            f" entity_type: {trigger}.entity_type,"
+            f" entity_code: {trigger}.entity_code"
+            " }) }}"
+        ),
+        never_error=False,
+        continue_on_error=False,
+    )
+
+
 def if_node(name, x, y, expression):
     return {
         "parameters": {"conditions": {"boolean": [{"value1": expression, "value2": True}]}},
@@ -373,16 +405,7 @@ def alert_triggers():
     reversal_email["disabled"] = negative_news_email["disabled"] = True
     nodes = [
         simple("ETL cuối phiên thành công", 0, 100, "n8n-nodes-base.executeWorkflowTrigger"),
-        http(
-            "Lấy điều kiện cảnh báo",
-            260,
-            100,
-            "GET",
-            BACKEND + "/api/internal/alerts/triggers",
-            query={"date": ETL_BUSINESS_DATE},
-            never_error=False,
-            continue_on_error=False,
-        ),
+        fetch_alert_triggers("Lấy điều kiện cảnh báo", 260, 100, ETL_BUSINESS_DATE),
         simple(
             "Tách từng điều kiện",
             520,
@@ -396,22 +419,7 @@ def alert_triggers():
             100,
             "={{ ['flow_reversal', 'negative_news'].includes($json.trigger.alert_type) }}",
         ),
-        http(
-            "Tra người nhận cảnh báo",
-            1040,
-            100,
-            "POST",
-            BACKEND + "/api/internal/alerts/dispatch",
-            body=(
-                "={{ JSON.stringify({"
-                " alert_type: $json.trigger.alert_type,"
-                " entity_type: $json.trigger.entity_type,"
-                " entity_code: $json.trigger.entity_code"
-                " }) }}"
-            ),
-            never_error=False,
-            continue_on_error=False,
-        ),
+        dispatch_alert("Tra người nhận cảnh báo", 1040, 100, "$json.trigger"),
         if_node("Có người nhận?", 1300, 100, "={{ $json.body.recipients.length > 0 }}"),
         simple(
             "Tách người nhận cảnh báo",
@@ -448,6 +456,8 @@ def alert_triggers():
 
 
 def weekly_digest():
+    split = "Tách từng đối tượng bản tin"
+    linked_trigger = f"$('{split}').item.json.trigger"
     nodes = [
         simple("ETL thứ Sáu thành công", 0, 100, "n8n-nodes-base.executeWorkflowTrigger"),
         simple(
@@ -470,12 +480,52 @@ def weekly_digest():
             },
             3.4,
         ),
+        fetch_alert_triggers("Lấy điều kiện bản tin", 520, 100, "={{ $json.date }}"),
+        simple(
+            split,
+            780,
+            100,
+            "n8n-nodes-base.splitOut",
+            {"fieldToSplitOut": "body.items", "options": {"destinationFieldName": "trigger"}},
+        ),
+        if_node("Bản tin tuần?", 1040, 100, "={{ $json.trigger.alert_type === 'weekly_digest' }}"),
+        http(
+            "Lấy nội dung bản tin",
+            1300,
+            100,
+            "GET",
+            BACKEND + "/api/internal/digest",
+            query={
+                "entity_type": "={{ $json.trigger.entity_type }}",
+                "entity_code": "={{ $json.trigger.entity_code }}",
+            },
+            never_error=False,
+            continue_on_error=False,
+        ),
+        dispatch_alert("Tra người nhận bản tin", 1560, 100, linked_trigger),
+        if_node("Có người nhận bản tin?", 1820, 100, "={{ $json.body.recipients.length > 0 }}"),
+        simple(
+            "Tách người nhận bản tin",
+            2080,
+            100,
+            "n8n-nodes-base.splitOut",
+            {"fieldToSplitOut": "body.recipients", "options": {"destinationFieldName": "recipient"}},
+        ),
     ]
     return workflow(
         WEEKLY_DIGEST_WORKFLOW,
         "Bản tin cuối tuần - Sau ETL thứ Sáu",
         nodes,
-        link(("ETL thứ Sáu thành công", "Ghi ngày bản tin")),
+        link(
+            ("ETL thứ Sáu thành công", "Ghi ngày bản tin"),
+            ("Ghi ngày bản tin", "Lấy điều kiện bản tin"),
+            ("Lấy điều kiện bản tin", split),
+            (split, "Bản tin tuần?"),
+            ("Bản tin tuần?", "Lấy nội dung bản tin", 0),
+            ("Lấy nội dung bản tin", "Tra người nhận bản tin"),
+            ("Tra người nhận bản tin", "Có người nhận bản tin?"),
+            ("Có người nhận bản tin?", "Tách người nhận bản tin", 0),
+        ),
     )
 
 
