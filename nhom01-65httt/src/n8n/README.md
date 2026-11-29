@@ -19,8 +19,11 @@ Workflow đọc biến môi trường của n8n (đặt trong `docker-compose.ym
 | `etl-after-close` | 15h30 thứ Hai–thứ Sáu + nút chạy thủ công | Job `after_close`: cập nhật giá, khối ngoại, tự doanh, VN-Index, quốc tế, tin → `dbt run` → `dbt test` → kiểm tra chất lượng. Chờ và đọc trạng thái mỗi 60 giây; lỗi thì ghi nhật ký | bật |
 | `etl-rerun-webhook` | `POST /webhook/etl-run` body `{"job": "..."}` | Chạy lại thủ công một job; lỗi thì ghi nhật ký và trả 502 | bật |
 | `alert-dispatch-sample` | `POST /webhook/alert-dispatch` | **Mẫu cho TV5:** lấy người đăng ký cảnh báo và đếm số người nhận khi chạy thử. Nút Send Email (SMTP) tắt sẵn. | tắt |
+| `alert-triggers-after-close` | Workflow con của `etl-after-close` sau khi job thành công | Gọi API điều kiện cảnh báo của TV2 với ngày bắt đầu ETL theo giờ Việt Nam. | gọi từ workflow cha |
 
 Tin tức: job `news` (làm sạch toàn bộ tin, 30–40 phút) **không** nằm trong `after_close`; chạy riêng (ví dụ ban đêm) bằng webhook hoặc thêm workflow lịch riêng.
+
+Import `alert-triggers-after-close` cùng `etl-after-close` để n8n tìm được workflow con theo ID. Workflow con cần `GET /api/internal/alerts/triggers` của TV2 và chạy riêng với lần ETL, nên lỗi gọi API được ghi ở lần chạy con.
 
 ### Cấu hình SMTP cho bản thử
 
@@ -34,4 +37,4 @@ Tin tức: job `news` (làm sạch toàn bộ tin, 30–40 phút) **không** n�
 - Cấu trúc workflow được kiểm tra tự động (`tests/unit/test_n8n_workflows_runner.py`): nút hợp lệ, mọi gọi HTTP mang khóa dịch vụ, địa chỉ lấy từ biến môi trường, không có mật khẩu ghi cứng.
 
 ## Thêm workflow mới (TV5)
-Thêm hàm sinh vào `build_workflows.py` (mẫu: `alert_sample`), đăng ký trong `main()`, thêm id vào bảng trên và test `test_co_du_4_workflow_loi`. Hoặc dựng trong giao diện n8n, xuất JSON vào thư mục `workflows/`.
+Thêm hàm sinh vào `build_workflows.py` (mẫu: `alert_sample`), đăng ký trong `main()`, thêm id vào bảng trên và test `test_co_du_workflow`. Hoặc dựng trong giao diện n8n, xuất JSON vào thư mục `workflows/`.

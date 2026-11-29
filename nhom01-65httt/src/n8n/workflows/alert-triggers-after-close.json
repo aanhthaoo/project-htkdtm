@@ -1,0 +1,75 @@
+{
+  "id": "alert-triggers-after-close",
+  "name": "Cảnh báo - Lấy điều kiện sau phiên",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "ETL cuối phiên thành công",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.BACKEND_URL }}/api/internal/alerts/triggers",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Service-Key",
+              "value": "={{ $env.SERVICE_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": false
+            }
+          },
+          "timeout": 30000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "date",
+              "value": "={{ DateTime.fromISO($json.started_at).setZone('Asia/Ho_Chi_Minh').toISODate() }}"
+            }
+          ]
+        }
+      },
+      "name": "Lấy điều kiện cảnh báo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "ETL cuối phiên thành công": {
+      "main": [
+        [
+          {
+            "node": "Lấy điều kiện cảnh báo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "pinData": {}
+}

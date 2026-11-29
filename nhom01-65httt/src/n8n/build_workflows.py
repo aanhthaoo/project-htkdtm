@@ -115,6 +115,7 @@ def workflow(wid, name, nodes, connections):
 
 RUNNER = "={{ $env.ETL_RUNNER_URL }}"
 BACKEND = "={{ $env.BACKEND_URL }}"
+ALERT_TRIGGERS_WORKFLOW = "alert-triggers-after-close"
 OK_START = "={{ [202, 409].includes($json.statusCode) }}"  # 202 đã nhận, 409 đang bận (bình thường với lịch theo giờ)
 
 
@@ -174,6 +175,18 @@ def hourly():
 
 
 def after_close():
+    alerts = simple(
+        "Lấy điều kiện cảnh báo sau phiên",
+        2600,
+        20,
+        "n8n-nodes-base.executeWorkflow",
+        {
+            "source": "database",
+            "workflowId": ALERT_TRIGGERS_WORKFLOW,
+            "options": {"waitForSubWorkflow": False},
+        },
+    )
+    alerts["onError"] = "continueRegularOutput"
     nodes = [
         simple(
             "15h30 các ngày làm việc",
@@ -249,6 +262,12 @@ def after_close():
                             "value": "={{ $json.body.log_tail }}",
                             "type": "string",
                         },
+                        {
+                            "id": "b4",
+                            "name": "started_at",
+                            "value": "={{ $json.body.started_at }}",
+                            "type": "string",
+                        },
                     ]
                 },
                 "options": {},
@@ -258,6 +277,7 @@ def after_close():
         if_node("Còn chạy?", 1820, 20, "={{ $json.status === 'running' }}"),
         if_node("Thành công?", 2080, 100, "={{ $json.status === 'success' }}"),
         simple("Xong", 2340, 20, "n8n-nodes-base.noOp"),
+        alerts,
         http(
             "Ghi lỗi vào nhật ký (chuỗi lỗi)",
             2340,
@@ -291,6 +311,7 @@ def after_close():
         ("Còn chạy?", "Chờ 60 giây", 0),
         ("Còn chạy?", "Thành công?", 1),
         ("Thành công?", "Xong", 0),
+        ("Xong", alerts["name"]),
         ("Thành công?", "Ghi lỗi vào nhật ký (chuỗi lỗi)", 1),
     )
     return workflow(
@@ -298,6 +319,30 @@ def after_close():
         "ETL - Chuỗi sau phiên 15h30 (giá, quốc tế, dbt, chất lượng)",
         nodes,
         links,
+    )
+
+
+def alert_triggers():
+    nodes = [
+        simple("ETL cuối phiên thành công", 0, 100, "n8n-nodes-base.executeWorkflowTrigger"),
+        http(
+            "Lấy điều kiện cảnh báo",
+            260,
+            100,
+            "GET",
+            BACKEND + "/api/internal/alerts/triggers",
+            query={
+                "date": "={{ DateTime.fromISO($json.started_at).setZone('Asia/Ho_Chi_Minh').toISODate() }}"
+            },
+            never_error=False,
+            continue_on_error=False,
+        ),
+    ]
+    return workflow(
+        ALERT_TRIGGERS_WORKFLOW,
+        "Cảnh báo - Lấy điều kiện sau phiên",
+        nodes,
+        link(("ETL cuối phiên thành công", "Lấy điều kiện cảnh báo")),
     )
 
 
@@ -449,7 +494,7 @@ def alert_sample():
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    for wf in (hourly(), after_close(), rerun_webhook(), alert_sample()):
+    for wf in (hourly(), after_close(), rerun_webhook(), alert_sample(), alert_triggers()):
         path = OUT / f"{wf['id']}.json"
         path.write_text(json.dumps(wf, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"Đã ghi {path.name}: {len(wf['nodes'])} nút")

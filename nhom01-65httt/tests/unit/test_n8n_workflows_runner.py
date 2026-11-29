@@ -16,6 +16,14 @@ TRIGGERS = {
     "n8n-nodes-base.scheduleTrigger",
     "n8n-nodes-base.manualTrigger",
     "n8n-nodes-base.webhook",
+    "n8n-nodes-base.executeWorkflowTrigger",
+}
+WORKFLOW_IDS = {
+    "etl-hourly",
+    "etl-after-close",
+    "etl-rerun-webhook",
+    "alert-dispatch-sample",
+    "alert-triggers-after-close",
 }
 
 
@@ -25,18 +33,11 @@ def load_workflows():
     }
 
 
-def test_co_du_4_workflow_loi():
-    assert set(load_workflows()) == {
-        "etl-hourly",
-        "etl-after-close",
-        "etl-rerun-webhook",
-        "alert-dispatch-sample",
-    }
+def test_co_du_workflow():
+    assert set(load_workflows()) == WORKFLOW_IDS
 
 
-@pytest.mark.parametrize(
-    "wid", ["etl-hourly", "etl-after-close", "etl-rerun-webhook", "alert-dispatch-sample"]
-)
+@pytest.mark.parametrize("wid", sorted(WORKFLOW_IDS))
 def test_workflow_hop_le(wid):
     wf = load_workflows()[wid]
     names = [n["name"] for n in wf["nodes"]]
@@ -94,6 +95,36 @@ def test_workflow_sau_phien_co_vong_cho_va_xu_ly_loi():
     assert len(failed_calls) == 2, "lỗi khi khởi động và lỗi khi chạy đều phải ghi nhật ký"
 
 
+def test_alert_triggers_run_only_after_successful_etl():
+    workflows = load_workflows()
+    parent = workflows["etl-after-close"]
+    child = workflows["alert-triggers-after-close"]
+    success, failure = parent["connections"]["Thành công?"]["main"]
+    assert [target["node"] for target in success] == ["Xong"]
+    assert [target["node"] for target in failure] == ["Ghi lỗi vào nhật ký (chuỗi lỗi)"]
+
+    caller = next(node for node in parent["nodes"] if node["type"] == "n8n-nodes-base.executeWorkflow")
+    assert [target["node"] for target in parent["connections"]["Xong"]["main"][0]] == [caller["name"]]
+    assert caller["parameters"]["workflowId"] == child["id"]
+    assert caller["parameters"]["options"]["waitForSubWorkflow"] is False
+    assert caller["onError"] == "continueRegularOutput"
+    status = next(node for node in parent["nodes"] if node["name"] == "Đọc trạng thái")
+    assignments = status["parameters"]["assignments"]["assignments"]
+    assert any(a["name"] == "started_at" and a["value"] == "={{ $json.body.started_at }}" for a in assignments)
+
+    trigger = next(node for node in child["nodes"] if node["type"] == "n8n-nodes-base.executeWorkflowTrigger")
+    request = next(node for node in child["nodes"] if node["type"] == "n8n-nodes-base.httpRequest")
+    assert [target["node"] for target in child["connections"][trigger["name"]]["main"][0]] == [request["name"]]
+    params = request["parameters"]
+    assert params["method"] == "GET"
+    assert params["url"].endswith("/api/internal/alerts/triggers")
+    assert params["queryParameters"]["parameters"] == [
+        {"name": "date", "value": "={{ DateTime.fromISO($json.started_at).setZone('Asia/Ho_Chi_Minh').toISODate() }}"}
+    ]
+    assert params["options"]["response"]["response"]["neverError"] is False
+    assert "onError" not in request
+
+
 def test_workflow_da_sinh_khop_ma_nguon():
     """Sửa build_workflows.py mà quên chạy lại thì test này báo."""
     spec = importlib.util.spec_from_file_location(
@@ -103,7 +134,7 @@ def test_workflow_da_sinh_khop_ma_nguon():
     spec.loader.exec_module(mod)
     generated = {
         wf["id"]: wf
-        for wf in (mod.hourly(), mod.after_close(), mod.rerun_webhook(), mod.alert_sample())
+        for wf in (mod.hourly(), mod.after_close(), mod.rerun_webhook(), mod.alert_sample(), mod.alert_triggers())
     }
     assert json.loads(json.dumps(generated)) == load_workflows()
 

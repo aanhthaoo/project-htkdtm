@@ -184,6 +184,12 @@
               "name": "log_tail",
               "value": "={{ $json.body.log_tail }}",
               "type": "string"
+            },
+            {
+              "id": "b4",
+              "name": "started_at",
+              "value": "={{ $json.body.started_at }}",
+              "type": "string"
             }
           ]
         },
@@ -244,6 +250,23 @@
         2340,
         20
       ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": "alert-triggers-after-close",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "name": "Lấy điều kiện cảnh báo sau phiên",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        2600,
+        20
+      ],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -442,6 +465,17 @@
         [
           {
             "node": "Ghi lỗi vào nhật ký (chuỗi lỗi)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Xong": {
+      "main": [
+        [
+          {
+            "node": "Lấy điều kiện cảnh báo sau phiên",
             "type": "main",
             "index": 0
           }
