@@ -337,12 +337,56 @@ def alert_triggers():
             never_error=False,
             continue_on_error=False,
         ),
+        simple(
+            "Tách từng điều kiện",
+            520,
+            100,
+            "n8n-nodes-base.splitOut",
+            {"fieldToSplitOut": "body.items", "options": {"destinationFieldName": "trigger"}},
+        ),
+        if_node(
+            "Cảnh báo theo phiên?",
+            780,
+            100,
+            "={{ ['flow_reversal', 'negative_news'].includes($json.trigger.alert_type) }}",
+        ),
+        http(
+            "Tra người nhận cảnh báo",
+            1040,
+            100,
+            "POST",
+            BACKEND + "/api/internal/alerts/dispatch",
+            body=(
+                "={{ JSON.stringify({"
+                " alert_type: $json.trigger.alert_type,"
+                " entity_type: $json.trigger.entity_type,"
+                " entity_code: $json.trigger.entity_code"
+                " }) }}"
+            ),
+            never_error=False,
+            continue_on_error=False,
+        ),
+        if_node("Có người nhận?", 1300, 100, "={{ $json.body.recipients.length > 0 }}"),
+        simple(
+            "Tách người nhận cảnh báo",
+            1560,
+            100,
+            "n8n-nodes-base.splitOut",
+            {"fieldToSplitOut": "body.recipients", "options": {"destinationFieldName": "recipient"}},
+        ),
     ]
     return workflow(
         ALERT_TRIGGERS_WORKFLOW,
         "Cảnh báo - Lấy điều kiện sau phiên",
         nodes,
-        link(("ETL cuối phiên thành công", "Lấy điều kiện cảnh báo")),
+        link(
+            ("ETL cuối phiên thành công", "Lấy điều kiện cảnh báo"),
+            ("Lấy điều kiện cảnh báo", "Tách từng điều kiện"),
+            ("Tách từng điều kiện", "Cảnh báo theo phiên?"),
+            ("Cảnh báo theo phiên?", "Tra người nhận cảnh báo", 0),
+            ("Tra người nhận cảnh báo", "Có người nhận?"),
+            ("Có người nhận?", "Tách người nhận cảnh báo", 0),
+        ),
     )
 
 

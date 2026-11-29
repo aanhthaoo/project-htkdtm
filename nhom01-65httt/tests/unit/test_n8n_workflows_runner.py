@@ -113,7 +113,7 @@ def test_alert_triggers_run_only_after_successful_etl():
     assert any(a["name"] == "started_at" and a["value"] == "={{ $json.body.started_at }}" for a in assignments)
 
     trigger = next(node for node in child["nodes"] if node["type"] == "n8n-nodes-base.executeWorkflowTrigger")
-    request = next(node for node in child["nodes"] if node["type"] == "n8n-nodes-base.httpRequest")
+    request = next(node for node in child["nodes"] if node["name"] == "Lấy điều kiện cảnh báo")
     assert [target["node"] for target in child["connections"][trigger["name"]]["main"][0]] == [request["name"]]
     params = request["parameters"]
     assert params["method"] == "GET"
@@ -123,6 +123,36 @@ def test_alert_triggers_run_only_after_successful_etl():
     ]
     assert params["options"]["response"]["response"]["neverError"] is False
     assert "onError" not in request
+
+
+def test_alert_dispatch_splits_only_session_alerts_with_recipients():
+    wf = load_workflows()["alert-triggers-after-close"]
+    nodes = {node["name"]: node for node in wf["nodes"]}
+    split_triggers = nodes["Tách từng điều kiện"]["parameters"]
+    assert split_triggers["fieldToSplitOut"] == "body.items"
+    assert split_triggers["options"]["destinationFieldName"] == "trigger"
+
+    dispatch = nodes["Tra người nhận cảnh báo"]
+    assert dispatch["parameters"]["method"] == "POST"
+    assert dispatch["parameters"]["url"].endswith("/api/internal/alerts/dispatch")
+    assert dispatch["parameters"]["sendBody"] is True
+    assert dispatch["parameters"]["options"]["response"]["response"]["neverError"] is False
+    assert "onError" not in dispatch
+    assert nodes["Cảnh báo theo phiên?"]["parameters"]["conditions"]["boolean"][0]["value1"] == (
+        "={{ ['flow_reversal', 'negative_news'].includes($json.trigger.alert_type) }}"
+    )
+    assert nodes["Có người nhận?"]["parameters"]["conditions"]["boolean"][0]["value1"] == (
+        "={{ $json.body.recipients.length > 0 }}"
+    )
+    assert wf["connections"]["Cảnh báo theo phiên?"]["main"] == [
+        [{"node": dispatch["name"], "type": "main", "index": 0}]
+    ]
+    assert wf["connections"]["Có người nhận?"]["main"] == [
+        [{"node": "Tách người nhận cảnh báo", "type": "main", "index": 0}]
+    ]
+    split_recipients = nodes["Tách người nhận cảnh báo"]["parameters"]
+    assert split_recipients["fieldToSplitOut"] == "body.recipients"
+    assert split_recipients["options"]["destinationFieldName"] == "recipient"
 
 
 def test_workflow_da_sinh_khop_ma_nguon():

@@ -52,6 +52,108 @@
         260,
         100
       ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "body.items",
+        "options": {
+          "destinationFieldName": "trigger"
+        }
+      },
+      "name": "Tách từng điều kiện",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        520,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ ['flow_reversal', 'negative_news'].includes($json.trigger.alert_type) }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "Cảnh báo theo phiên?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        780,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.BACKEND_URL }}/api/internal/alerts/dispatch",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Service-Key",
+              "value": "={{ $env.SERVICE_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": false
+            }
+          },
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ alert_type: $json.trigger.alert_type, entity_type: $json.trigger.entity_type, entity_code: $json.trigger.entity_code }) }}"
+      },
+      "name": "Tra người nhận cảnh báo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.body.recipients.length > 0 }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "Có người nhận?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "body.recipients",
+        "options": {
+          "destinationFieldName": "recipient"
+        }
+      },
+      "name": "Tách người nhận cảnh báo",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        100
+      ]
     }
   ],
   "connections": {
@@ -60,6 +162,61 @@
         [
           {
             "node": "Lấy điều kiện cảnh báo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lấy điều kiện cảnh báo": {
+      "main": [
+        [
+          {
+            "node": "Tách từng điều kiện",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tách từng điều kiện": {
+      "main": [
+        [
+          {
+            "node": "Cảnh báo theo phiên?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cảnh báo theo phiên?": {
+      "main": [
+        [
+          {
+            "node": "Tra người nhận cảnh báo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tra người nhận cảnh báo": {
+      "main": [
+        [
+          {
+            "node": "Có người nhận?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Có người nhận?": {
+      "main": [
+        [
+          {
+            "node": "Tách người nhận cảnh báo",
             "type": "main",
             "index": 0
           }

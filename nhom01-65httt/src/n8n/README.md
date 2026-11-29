@@ -19,7 +19,7 @@ Workflow đọc biến môi trường của n8n (đặt trong `docker-compose.ym
 | `etl-after-close` | 15h30 thứ Hai–thứ Sáu + nút chạy thủ công | Job `after_close`: cập nhật giá, khối ngoại, tự doanh, VN-Index, quốc tế, tin → `dbt run` → `dbt test` → kiểm tra chất lượng. Chờ và đọc trạng thái mỗi 60 giây; lỗi thì ghi nhật ký | bật |
 | `etl-rerun-webhook` | `POST /webhook/etl-run` body `{"job": "..."}` | Chạy lại thủ công một job; lỗi thì ghi nhật ký và trả 502 | bật |
 | `alert-dispatch-sample` | `POST /webhook/alert-dispatch` | **Mẫu cho TV5:** lấy người đăng ký cảnh báo và đếm số người nhận khi chạy thử. Nút Send Email (SMTP) tắt sẵn. | tắt |
-| `alert-triggers-after-close` | Workflow con của `etl-after-close` sau khi job thành công | Gọi API điều kiện cảnh báo của TV2 với ngày bắt đầu ETL theo giờ Việt Nam. | gọi từ workflow cha |
+| `alert-triggers-after-close` | Workflow con của `etl-after-close` sau khi job thành công | Lấy điều kiện theo ngày bắt đầu ETL (giờ Việt Nam), tra người nhận cho đảo chiều dòng tiền và tin tiêu cực, bỏ qua điều kiện có danh sách người nhận rỗng. | gọi từ workflow cha |
 
 Tin tức: job `news` (làm sạch toàn bộ tin, 30–40 phút) **không** nằm trong `after_close`; chạy riêng (ví dụ ban đêm) bằng webhook hoặc thêm workflow lịch riêng.
 
