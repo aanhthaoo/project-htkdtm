@@ -124,6 +124,10 @@ export default function NewsPage() {
               </li>
             ))}
           </ul>
+          <p className="mt-3 text-sm text-slate-600">
+            Điểm cảm xúc được tính cho cả bài. Các mã được nhắc trong cùng bài có cùng điểm.
+            Điểm này chỉ giúp diễn giải tin trong cùng phiên, không dùng để dự báo giá.
+          </p>
           <p className="mt-3 text-xs text-slate-500">Tổng cộng {news.data.total.toLocaleString("vi-VN")} bài.</p>
           {user && (pageCount > 1 || page > 1) && (
             <nav aria-label="Phân trang tin tức" className="mt-3 flex items-center gap-3 text-sm">

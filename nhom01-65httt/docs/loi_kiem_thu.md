@@ -13,6 +13,20 @@ Vòng kiểm tra ngày 29–30/11/2026 trên nhánh Integration. Kho cục bộ 
 
 ## Tái hiện
 
+### Tương quan vĩ mô trên PostgreSQL
+
+Ngày 30/11/2026, tài khoản nhà đầu tư demo gọi `GET /api/macro/correlation` qua frontend cục bộ, với `codes=DXY` và `against=foreign_net`. API dùng mức thay đổi phần trăm của DXY và dòng tiền ròng khối ngoại cùng ngày. Kết quả phụ thuộc phiên mới nhất trong kho.
+
+| Cửa sổ (phiên) | HTTP | Hệ số Pearson |
+|---:|---:|---:|
+| 20 | 200 | 0,463177 |
+| 60 | 200 | 0,228742 |
+| 120 | 200 | 0,093828 |
+
+[Ảnh bảng tương quan trên trang Vĩ mô, cửa sổ 60 phiên](kiem_thu/macro_postgresql.png)
+
+### Workflow và kiểm tra bàn giao
+
 Đã nạp 7 workflow vào n8n cục bộ. Gửi job `tv5-test-invalid-job` tới webhook trả HTTP 502 như dự kiến; n8n ghi execution 1 và 2 thành công. Webhook đã được tắt lại sau phép thử. SMTP tắt trong lần chạy này.
 
 Trên stack đã khởi động, mục 1 của `handover.check` xác nhận 5 dịch vụ HTTP và PostgreSQL hoạt động. Mục 4 đạt 37 ca, mục 5 đạt 3 ca đối chiếu contract và mục 8 đạt 42 ca mẫu. Mục 7 chỉ xác nhận có tệp và hướng dẫn gán nhãn. Ở mục 6, kho mô hình có 21 ca đạt và 1 ca lỗi; 6 ca API mô hình đạt. TV1 tiếp nhận phần kho mô hình. Mục 3 ghi nhận Superset trả HTTP 400 khi tài khoản đọc thiếu quyền trên schema `dw`; đã áp lại quyền trong `src/database/init/02-schemas.sql` cho kho cục bộ.
