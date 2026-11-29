@@ -56,6 +56,31 @@ it("hiện trạng thái rỗng khi không có hệ số", async () => {
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
 });
 
+it("cập nhật trạng thái thiếu dữ liệu của từng chỉ số khi đổi cửa sổ", async () => {
+  mockApi(async (url) => {
+    const window = Number(url.searchParams.get("window"));
+    const items = window === 60
+      ? [{ code: "DXY", correlation: 0.5, window }]
+      : [{ code: "GOLD", correlation: 0, window }];
+    return { ok: true, status: 200, json: async () => ({ items }) };
+  });
+  const user = userEvent.setup();
+  render(<MacroPage />);
+
+  const missing = "Chưa đủ dữ liệu hoặc hệ số không xác định";
+  const initialTable = within(await screen.findByRole("table"));
+  expect(initialTable.getByRole("row", { name: "Chỉ số USD (DXY) 0,5" })).toBeVisible();
+  expect(initialTable.getByRole("row", { name: `Vàng (GOLD) ${missing}` })).toBeVisible();
+
+  await user.selectOptions(screen.getByLabelText("Cửa sổ tương quan"), "20");
+
+  const updatedTable = within(await screen.findByRole("table", { name: /Cửa sổ 20 phiên/ }));
+  expect(updatedTable.getByRole("row", { name: `Chỉ số USD (DXY) ${missing}` })).toBeVisible();
+  expect(updatedTable.getByRole("row", { name: "Vàng (GOLD) 0" })).toBeVisible();
+  expect(updatedTable.getAllByRole("rowheader")).toHaveLength(7);
+  expect(updatedTable.getAllByRole("cell", { name: missing })).toHaveLength(6);
+});
+
 it("thử lại riêng tương quan sau lỗi mà vẫn giữ dữ liệu chuỗi", async () => {
   let attempts = 0;
   mockApi(async () => {
