@@ -97,6 +97,38 @@ def test_workflow_sau_phien_co_vong_cho_va_xu_ly_loi():
     assert len(failed_calls) == 2, "lỗi khi khởi động và lỗi khi chạy đều phải ghi nhật ký"
 
 
+@pytest.mark.parametrize(
+    ("workflow_id", "gate", "logger", "label", "response_node"),
+    [
+        ("etl-hourly", "Đã nhận hoặc đang bận?", "Ghi lỗi vào nhật ký", "khởi động", None),
+        ("etl-after-close", "Đã nhận?", "Ghi lỗi vào nhật ký (không khởi động được)", "khởi động", None),
+        ("etl-after-close", "Thành công?", "Ghi lỗi vào nhật ký (chuỗi lỗi)", "thực thi", None),
+        ("etl-rerun-webhook", "Đã nhận?", "Ghi lỗi vào nhật ký", "khởi động", "Trả lỗi"),
+    ],
+)
+def test_etl_failure_notification_follows_logging(workflow_id, gate, logger, label, response_node):
+    wf = load_workflows()[workflow_id]
+    nodes = {node["name"]: node for node in wf["nodes"]}
+    connections = wf["connections"]
+    payload_name = f"Chuẩn bị báo lỗi {label}"
+    caller_name = f"Báo lỗi {label} ETL"
+
+    assert [target["node"] for target in connections[gate]["main"][1]] == [logger]
+    assert nodes[logger]["parameters"]["method"] == "POST"
+    assert nodes[logger]["parameters"]["url"].endswith("/api/internal/etl/events")
+    if response_node:
+        assert [target["node"] for target in connections[logger]["main"][0]] == [response_node]
+        assert nodes[response_node]["parameters"]["options"]["responseCode"] == 502
+    assert [target["node"] for target in connections[response_node or logger]["main"][0]] == [payload_name]
+    assert [target["node"] for target in connections[payload_name]["main"][0]] == [caller_name]
+
+    caller = nodes[caller_name]
+    assert caller["type"] == "n8n-nodes-base.executeWorkflow"
+    assert caller["parameters"]["workflowId"] == "etl-failure-notification"
+    assert caller["parameters"]["options"]["waitForSubWorkflow"] is False
+    assert caller["onError"] == "continueRegularOutput"
+
+
 def test_alert_triggers_run_only_after_successful_etl():
     workflows = load_workflows()
     parent = workflows["etl-after-close"]

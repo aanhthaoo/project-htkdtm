@@ -21,7 +21,7 @@ Workflow đọc biến môi trường của n8n (đặt trong `docker-compose.ym
 | `alert-dispatch-sample` | `POST /webhook/alert-dispatch` | **Mẫu cho TV5:** lấy người đăng ký cảnh báo và đếm số người nhận khi chạy thử. Nút Send Email (SMTP) tắt sẵn. | tắt |
 | `alert-triggers-after-close` | Workflow con của `etl-after-close` sau khi job thành công | Lấy điều kiện theo ngày bắt đầu ETL (giờ Việt Nam), tra người nhận cho đảo chiều dòng tiền và tin tiêu cực, bỏ qua điều kiện có danh sách người nhận rỗng. | gọi từ workflow cha |
 | `weekly-digest-after-close` | Workflow con của `etl-after-close` khi job bắt đầu vào thứ Sáu (giờ Việt Nam) và thành công | Lấy nội dung, tra người nhận và soạn email bản tin tuần theo từng đối tượng đăng ký. Nút SMTP tắt sẵn. | gọi từ workflow cha |
-| `etl-failure-notification` | Workflow con nhận dữ liệu lỗi ETL | Soạn email cho quản trị viên với tên job, giai đoạn, mã lần chạy và mã nhật ký lỗi nếu có. | nút SMTP tắt sẵn |
+| `etl-failure-notification` | Workflow con được gọi sau bước ghi nhật ký lỗi ở ba workflow ETL | Soạn email cho quản trị viên với tên job, giai đoạn, mã lần chạy và mã nhật ký lỗi nếu có. | nút SMTP tắt sẵn |
 
 Tin tức: job `news` (làm sạch toàn bộ tin, 30–40 phút) **không** nằm trong `after_close`; chạy riêng (ví dụ ban đêm) bằng webhook hoặc thêm workflow lịch riêng.
 
@@ -46,7 +46,7 @@ Mẫu email đang được kiểm thử với định dạng phản hồi dự k
 2. Tạo credential **SMTP** trong n8n bằng thông tin máy chủ và tài khoản thử. Chọn credential đó tại nút **Gửi email SMTP** sau khi import workflow.
 3. Bật nút gửi email trong môi trường thử có danh sách người nhận thử. Khi nút tắt, trường `dispatched` là số người nhận đi qua workflow.
 
-Workflow báo lỗi ETL nhận `job`, `stage` (`start` hoặc `run`) và các mã `run_id`, `event_id` nếu có. Đặt `ETL_ALERT_EMAIL_TO` trong `.env` cho người nhận thử và chọn credential SMTP ở nút **Gửi email lỗi ETL**. Email trỏ đến trang quản trị để xem chi tiết lỗi.
+Import `etl-failure-notification` cùng ba workflow ETL. Workflow con nhận `job`, `stage` (`start` hoặc `run`) và các mã `run_id`, `event_id` nếu có. Webhook chạy lại trả HTTP 502 sau bước ghi nhật ký và trước khi gọi workflow con. Đặt `ETL_ALERT_EMAIL_TO` trong `.env` cho người nhận thử và chọn credential SMTP ở nút **Gửi email lỗi ETL**. Email trỏ đến trang quản trị để xem chi tiết lỗi.
 
 ## Kiểm thử đã làm
 - Chạy job `after_close` qua webhook: giá và khối ngoại mới (23/11 → 25/11) vào `raw` rồi `dw`; 4 bước (`daily` 40 giây, `dbt_run` 84 giây, `dbt_test` 17 giây, `quality` 8 giây) đều thành công.

@@ -149,6 +149,63 @@
         1040,
         200
       ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "job",
+              "name": "job",
+              "value": "={{ String($('Webhook chạy lại ETL').item.json.body.job ?? 'không rõ').replace(/[\\r\\n]+/g, ' ').trim().slice(0, 80) }}",
+              "type": "string"
+            },
+            {
+              "id": "stage",
+              "name": "stage",
+              "value": "start",
+              "type": "string"
+            },
+            {
+              "id": "run_id",
+              "name": "run_id",
+              "value": "={{ null }}",
+              "type": "number"
+            },
+            {
+              "id": "event_id",
+              "name": "event_id",
+              "value": "={{ $json.statusCode === 201 ? $json.body?.run_id ?? null : null }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Chuẩn bị báo lỗi khởi động",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1300,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": "etl-failure-notification",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "name": "Báo lỗi khởi động ETL",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        200
+      ],
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
@@ -197,6 +254,28 @@
         [
           {
             "node": "Trả lỗi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trả lỗi": {
+      "main": [
+        [
+          {
+            "node": "Chuẩn bị báo lỗi khởi động",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chuẩn bị báo lỗi khởi động": {
+      "main": [
+        [
+          {
+            "node": "Báo lỗi khởi động ETL",
             "type": "main",
             "index": 0
           }

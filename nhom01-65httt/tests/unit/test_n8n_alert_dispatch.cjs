@@ -12,7 +12,8 @@ function evaluate(expression, item, linked = {}, env = {}) {
   assert.ok(match, "Cần biểu thức n8n");
   const previousNode = (name) => {
     assert.ok(Object.hasOwn(linked, name), `Thiếu dữ liệu từ nút ${name}`);
-    return { item: { json: linked[name] } };
+    const item = { json: linked[name] };
+    return { item, first: () => item };
   };
   return runInNewContext(match[1], { $json: item, $: previousNode, $env: env }, { timeout: 1000 });
 }
@@ -213,4 +214,29 @@ test("soạn email lỗi khởi động ETL khi chưa có mã lần chạy", () 
   });
   assert.match(message, /Job: rss\nGiai đoạn: Khởi động job/);
   assert.match(message, /Mã lần chạy: Chưa có\nMã nhật ký lỗi: 35/);
+});
+
+test("chuyển đúng mã lần chạy và mã nhật ký vào workflow báo lỗi ETL", () => {
+  const afterClose = require("../../src/n8n/workflows/etl-after-close.json");
+  const payload = afterClose.nodes.find(({ name }) => name === "Chuẩn bị báo lỗi thực thi");
+  const fields = payload.parameters.assignments.assignments;
+  const linked = { "Lưu mã lần chạy": { run_id: 17 } };
+  const logged = { statusCode: 201, body: { run_id: 21, log_tail: "Nhật ký nội bộ" } };
+  const forwarded = Object.fromEntries(fields.map(({ name, value }) => [
+    name, value.startsWith("={{") ? evaluate(value, logged, linked) : value,
+  ]));
+  assert.deepEqual(forwarded, { job: "after_close", stage: "run", run_id: 17, event_id: 21 });
+  const event = fields.find(({ name }) => name === "event_id");
+  assert.equal(evaluate(event.value, { error: { message: "Không kết nối được" } }), null);
+});
+
+test("giữ tên job webhook trên một dòng và để trống mã lần chạy chưa có", () => {
+  const rerun = require("../../src/n8n/workflows/etl-rerun-webhook.json");
+  const payload = rerun.nodes.find(({ name }) => name === "Chuẩn bị báo lỗi khởi động");
+  const fields = payload.parameters.assignments.assignments;
+  const linked = { "Webhook chạy lại ETL": { body: { job: "  rss\r\nthử  " } } };
+  const job = fields.find(({ name }) => name === "job");
+  const run = fields.find(({ name }) => name === "run_id");
+  assert.equal(evaluate(job.value, {}, linked), "rss thử");
+  assert.equal(evaluate(run.value, {}, linked), null);
 });

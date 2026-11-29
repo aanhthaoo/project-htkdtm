@@ -373,6 +373,120 @@
         220
       ],
       "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "job",
+              "name": "job",
+              "value": "after_close",
+              "type": "string"
+            },
+            {
+              "id": "stage",
+              "name": "stage",
+              "value": "start",
+              "type": "string"
+            },
+            {
+              "id": "run_id",
+              "name": "run_id",
+              "value": "={{ null }}",
+              "type": "number"
+            },
+            {
+              "id": "event_id",
+              "name": "event_id",
+              "value": "={{ $json.statusCode === 201 ? $json.body?.run_id ?? null : null }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Chuẩn bị báo lỗi khởi động",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1040,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": "etl-failure-notification",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "name": "Báo lỗi khởi động ETL",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        260
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "job",
+              "name": "job",
+              "value": "after_close",
+              "type": "string"
+            },
+            {
+              "id": "stage",
+              "name": "stage",
+              "value": "run",
+              "type": "string"
+            },
+            {
+              "id": "run_id",
+              "name": "run_id",
+              "value": "={{ $('Lưu mã lần chạy').first().json.run_id }}",
+              "type": "number"
+            },
+            {
+              "id": "event_id",
+              "name": "event_id",
+              "value": "={{ $json.statusCode === 201 ? $json.body?.run_id ?? null : null }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Chuẩn bị báo lỗi thực thi",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2600,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": "etl-failure-notification",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "name": "Báo lỗi thực thi ETL",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        2860,
+        200
+      ],
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
@@ -528,6 +642,50 @@
         [
           {
             "node": "Chạy bản tin cuối tuần",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi lỗi vào nhật ký (không khởi động được)": {
+      "main": [
+        [
+          {
+            "node": "Chuẩn bị báo lỗi khởi động",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chuẩn bị báo lỗi khởi động": {
+      "main": [
+        [
+          {
+            "node": "Báo lỗi khởi động ETL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi lỗi vào nhật ký (chuỗi lỗi)": {
+      "main": [
+        [
+          {
+            "node": "Chuẩn bị báo lỗi thực thi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chuẩn bị báo lỗi thực thi": {
+      "main": [
+        [
+          {
+            "node": "Báo lỗi thực thi ETL",
             "type": "main",
             "index": 0
           }

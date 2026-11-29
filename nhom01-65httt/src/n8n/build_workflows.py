@@ -181,12 +181,41 @@ def failure_event(job_expr: str, message_expr: str) -> str:
     )
 
 
+def notify_etl_failure(x, y, *, job, stage, run_id="={{ null }}"):
+    label = {"start": "khởi động", "run": "thực thi"}[stage]
+    fields = (
+        ("job", job, "string"),
+        ("stage", stage, "string"),
+        ("run_id", run_id, "number"),
+        ("event_id", "={{ $json.statusCode === 201 ? $json.body?.run_id ?? null : null }}", "number"),
+    )
+    payload = simple(
+        f"Chuẩn bị báo lỗi {label}",
+        x,
+        y,
+        "n8n-nodes-base.set",
+        {
+            "assignments": {
+                "assignments": [
+                    {"id": name, "name": name, "value": value, "type": field_type}
+                    for name, value, field_type in fields
+                ]
+            },
+            "options": {},
+        },
+        3.4,
+    )
+    caller = execute_workflow(f"Báo lỗi {label} ETL", x + 260, y, ETL_FAILURE_WORKFLOW)
+    return payload, caller
+
+
 MSG_START_FAIL = (
     "String($json.error ? $json.error.message : JSON.stringify($json.body)).slice(0, 500)"
 )
 
 
 def hourly():
+    failure_payload, failure_notice = notify_etl_failure(1040, 200, job="rss", stage="start")
     nodes = [
         simple(
             "Mỗi giờ",
@@ -215,6 +244,8 @@ def hourly():
             BACKEND + "/api/internal/etl/events",
             body=failure_event("'rss'", MSG_START_FAIL),
         ),
+        failure_payload,
+        failure_notice,
     ]
     links = link(
         ("Mỗi giờ", "Thu thập RSS"),
@@ -222,6 +253,8 @@ def hourly():
         ("Thu thập RSS", "Đã nhận hoặc đang bận?"),
         ("Đã nhận hoặc đang bận?", "Xong", 0),
         ("Đã nhận hoặc đang bận?", "Ghi lỗi vào nhật ký", 1),
+        ("Ghi lỗi vào nhật ký", failure_payload["name"]),
+        (failure_payload["name"], failure_notice["name"]),
     )
     return workflow("etl-hourly", "ETL - Thu thập tin RSS theo giờ", nodes, links)
 
@@ -229,6 +262,14 @@ def hourly():
 def after_close():
     alerts = execute_workflow("Lấy điều kiện cảnh báo sau phiên", 2600, 20, ALERT_TRIGGERS_WORKFLOW)
     digest = execute_workflow("Chạy bản tin cuối tuần", 2860, -160, WEEKLY_DIGEST_WORKFLOW)
+    start_payload, start_notice = notify_etl_failure(1040, 260, job="after_close", stage="start")
+    run_payload, run_notice = notify_etl_failure(
+        2600,
+        200,
+        job="after_close",
+        stage="run",
+        run_id="={{ $('Lưu mã lần chạy').first().json.run_id }}",
+    )
     nodes = [
         simple(
             "15h30 các ngày làm việc",
@@ -341,6 +382,10 @@ def after_close():
             BACKEND + "/api/internal/etl/events",
             body=failure_event("'after_close'", MSG_START_FAIL),
         ),
+        start_payload,
+        start_notice,
+        run_payload,
+        run_notice,
     ]
     links = link(
         ("15h30 các ngày làm việc", "Chạy chuỗi sau phiên"),
@@ -359,6 +404,10 @@ def after_close():
         ("Xong", "ETL thứ Sáu?"),
         ("ETL thứ Sáu?", digest["name"], 0),
         ("Thành công?", "Ghi lỗi vào nhật ký (chuỗi lỗi)", 1),
+        ("Ghi lỗi vào nhật ký (không khởi động được)", start_payload["name"]),
+        (start_payload["name"], start_notice["name"]),
+        ("Ghi lỗi vào nhật ký (chuỗi lỗi)", run_payload["name"]),
+        (run_payload["name"], run_notice["name"]),
     )
     return workflow(
         "etl-after-close",
@@ -558,6 +607,15 @@ def weekly_digest():
 
 def rerun_webhook():
     job = "$json.body.job"
+    failure_payload, failure_notice = notify_etl_failure(
+        1300,
+        200,
+        job=(
+            "={{ String($('Webhook chạy lại ETL').item.json.body.job ?? 'không rõ')"
+            ".replace(/[\\r\\n]+/g, ' ').trim().slice(0, 80) }}"
+        ),
+        stage="start",
+    )
     nodes = [
         simple(
             "Webhook chạy lại ETL",
@@ -616,6 +674,8 @@ def rerun_webhook():
             },
             1.1,
         ),
+        failure_payload,
+        failure_notice,
     ]
     links = link(
         ("Webhook chạy lại ETL", "Gọi bộ chạy ETL"),
@@ -623,6 +683,8 @@ def rerun_webhook():
         ("Đã nhận?", "Trả kết quả", 0),
         ("Đã nhận?", "Ghi lỗi vào nhật ký", 1),
         ("Ghi lỗi vào nhật ký", "Trả lỗi"),
+        ("Trả lỗi", failure_payload["name"]),
+        (failure_payload["name"], failure_notice["name"]),
     )
     wf = workflow("etl-rerun-webhook", "ETL - Chạy lại thủ công qua webhook", nodes, links)
     nodes[0]["webhookId"] = "etl-run-webhook"
