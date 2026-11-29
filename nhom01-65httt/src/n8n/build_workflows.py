@@ -458,6 +458,18 @@ def alert_triggers():
 def weekly_digest():
     split = "Tách từng đối tượng bản tin"
     linked_trigger = f"$('{split}').item.json.trigger"
+    email = send_email(
+        "Gửi email bản tin",
+        2600,
+        100,
+        to="={{ $json.to }}",
+        subject="={{ $json.subject }}",
+        message=(
+            "={{ $json.message + '\\n\\nXem thêm: ' + $env.APP_PUBLIC_URL"
+            " + '\\nThông tin chỉ phục vụ học tập, không phải khuyến nghị đầu tư.' }}"
+        ),
+    )
+    email["disabled"] = True
     nodes = [
         simple("ETL thứ Sáu thành công", 0, 100, "n8n-nodes-base.executeWorkflowTrigger"),
         simple(
@@ -511,6 +523,18 @@ def weekly_digest():
             "n8n-nodes-base.splitOut",
             {"fieldToSplitOut": "body.recipients", "options": {"destinationFieldName": "recipient"}},
         ),
+        simple(
+            "Soạn email bản tin",
+            2340,
+            100,
+            "n8n-nodes-base.code",
+            {
+                "mode": "runOnceForAllItems",
+                "jsCode": Path(__file__).with_name("weekly_digest_email.js").read_text(encoding="utf-8"),
+            },
+            2,
+        ),
+        email,
     ]
     return workflow(
         WEEKLY_DIGEST_WORKFLOW,
@@ -525,6 +549,8 @@ def weekly_digest():
             ("Lấy nội dung bản tin", "Tra người nhận bản tin"),
             ("Tra người nhận bản tin", "Có người nhận bản tin?"),
             ("Có người nhận bản tin?", "Tách người nhận bản tin", 0),
+            ("Tách người nhận bản tin", "Soạn email bản tin"),
+            ("Soạn email bản tin", email["name"]),
         ),
     )
 

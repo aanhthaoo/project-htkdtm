@@ -20,13 +20,24 @@ Workflow đọc biến môi trường của n8n (đặt trong `docker-compose.ym
 | `etl-rerun-webhook` | `POST /webhook/etl-run` body `{"job": "..."}` | Chạy lại thủ công một job; lỗi thì ghi nhật ký và trả 502 | bật |
 | `alert-dispatch-sample` | `POST /webhook/alert-dispatch` | **Mẫu cho TV5:** lấy người đăng ký cảnh báo và đếm số người nhận khi chạy thử. Nút Send Email (SMTP) tắt sẵn. | tắt |
 | `alert-triggers-after-close` | Workflow con của `etl-after-close` sau khi job thành công | Lấy điều kiện theo ngày bắt đầu ETL (giờ Việt Nam), tra người nhận cho đảo chiều dòng tiền và tin tiêu cực, bỏ qua điều kiện có danh sách người nhận rỗng. | gọi từ workflow cha |
-| `weekly-digest-after-close` | Workflow con của `etl-after-close` khi job bắt đầu vào thứ Sáu (giờ Việt Nam) và thành công | Lấy nội dung và tra người nhận cho từng đối tượng đăng ký bản tin tuần. | gọi từ workflow cha |
+| `weekly-digest-after-close` | Workflow con của `etl-after-close` khi job bắt đầu vào thứ Sáu (giờ Việt Nam) và thành công | Lấy nội dung, tra người nhận và soạn email bản tin tuần theo từng đối tượng đăng ký. Nút SMTP tắt sẵn. | gọi từ workflow cha |
 
 Tin tức: job `news` (làm sạch toàn bộ tin, 30–40 phút) **không** nằm trong `after_close`; chạy riêng (ví dụ ban đêm) bằng webhook hoặc thêm workflow lịch riêng.
 
 Import `alert-triggers-after-close` và `weekly-digest-after-close` cùng `etl-after-close` để n8n tìm được workflow con theo ID. Cả hai luồng dùng `GET /api/internal/alerts/triggers` của TV2. Bản tin gọi thêm `GET /api/internal/digest` theo mã cổ phiếu hoặc mã ngành, sau đó tra người nhận qua `POST /api/internal/alerts/dispatch`. Các workflow con chạy riêng với lần ETL.
 
 Các nút **Gửi email đảo chiều dòng tiền** và **Gửi email tin tiêu cực** lấy mã đối tượng, ngày tín hiệu và lý do từ kết quả TV2. Email tin tiêu cực giải thích rằng cảm xúc phản ánh tin trong phiên. Cả hai nút tắt mặc định. Dùng cấu hình SMTP bên dưới để thử với người nhận thử.
+
+### Dữ liệu dùng để thử bản tin cuối tuần
+
+Mẫu email đang được kiểm thử với định dạng phản hồi dự kiến của `GET /api/internal/digest`. Xác nhận các trường với TV2 trước khi bật nút **Gửi email bản tin**.
+
+| Trường | Kiểu và nội dung |
+|---|---|
+| `top_sectors` | Mảng chuỗi tóm tắt các ngành nổi bật |
+| `forecast`, `recommendations` | Mảng chuỗi tóm tắt dự báo tuần tới và khuyến nghị nổi bật |
+| `forecast_baseline`, `recommendations_baseline` | Chuỗi mô tả mô hình cơ sở của từng phần. Mẫu email chỉ hiển thị kết quả mô hình khi có mô tả đối chiếu tương ứng. |
+| `highlights` | Mảng tin gồm `title`, `source` và `url`. Mẫu email chỉ lấy các trường này. |
 
 ### Cấu hình SMTP cho bản thử
 

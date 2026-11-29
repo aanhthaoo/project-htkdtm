@@ -6,14 +6,14 @@ const weeklyDigest = require("../../src/n8n/workflows/weekly-digest-after-close.
 
 const nodes = new Map(workflow.nodes.map((node) => [node.name, node]));
 
-function evaluate(expression, item, linked = {}) {
+function evaluate(expression, item, linked = {}, env = {}) {
   const match = /^=\{\{([\s\S]*)\}\}$/.exec(expression);
   assert.ok(match, "Cần biểu thức n8n");
   const previousNode = (name) => {
     assert.ok(Object.hasOwn(linked, name), `Thiếu dữ liệu từ nút ${name}`);
     return { item: { json: linked[name] } };
   };
-  return runInNewContext(match[1], { $json: item, $: previousNode }, { timeout: 1000 });
+  return runInNewContext(match[1], { $json: item, $: previousNode, $env: env }, { timeout: 1000 });
 }
 
 function branchTargets(name, item, source = workflow) {
@@ -121,4 +121,66 @@ test("chỉ tách người nhận bản tin nếu backend trả ít nhất một
   assert.deepEqual(branchTargets("Có người nhận bản tin?", {
     body: { recipients: [{ user_id: 1, email: "test@example.com" }] },
   }, weeklyDigest), ["Tách người nhận bản tin"]);
+});
+
+test("soạn bản tin theo từng người nhận và chỉ hiển thị dữ liệu đã chọn", () => {
+  const compose = weeklyDigest.nodes.find(({ name }) => name === "Soạn email bản tin");
+  assert.equal(compose.parameters.mode, "runOnceForAllItems");
+  const inputs = [
+    { json: { recipient: { email: "sector@example.com" } } },
+    { json: { recipient: { email: "stock@example.com" } } },
+  ];
+  const linked = {
+    "Lấy nội dung bản tin": [
+      { body: {
+        top_sectors: ["Dầu khí"],
+        forecast: ["Dòng tiền dự kiến tăng"],
+        forecast_baseline: "Giữ nguyên chiều dòng tiền tuần trước",
+        recommendations: ["Tăng tỷ trọng ngành 0500"],
+        recommendations_baseline: "Mua đều",
+        highlights: [{
+          title: "Giá dầu thay đổi", source: "Nguồn thử", url: "https://example.com/news",
+          body: "Toàn văn bài báo",
+        }],
+      } },
+      { body: { forecast: ["Dự báo thiếu mô hình cơ sở"], highlights: [] } },
+    ],
+    "Tách từng đối tượng bản tin": [
+      { trigger: { entity_code: "0500" } },
+      { trigger: { entity_code: "FPT" } },
+    ],
+    "Ghi ngày bản tin": [{ date: "2026-11-27" }, { date: "2026-11-27" }],
+  };
+  const output = runInNewContext(`(() => { ${compose.parameters.jsCode} })()`, {
+    $input: { all: () => inputs },
+    $: (name) => ({ itemMatching: (index) => ({ json: linked[name][index] }) }),
+  }, { timeout: 1000 });
+
+  assert.equal(output.length, 2);
+  assert.equal(output[0].pairedItem.item, 0);
+  assert.equal(output[0].json.to, "sector@example.com");
+  assert.equal(output[0].json.subject, "Bản tin cuối tuần – 0500 – 2026-11-27");
+  assert.match(output[0].json.message, /Ngành nổi bật\n- Dầu khí/);
+  assert.match(output[0].json.message, /Dự báo tuần tới\n- Dòng tiền dự kiến tăng\nMô hình cơ sở: Giữ nguyên chiều dòng tiền tuần trước/);
+  assert.match(output[0].json.message, /Khuyến nghị nổi bật\n- Tăng tỷ trọng ngành 0500\nMô hình cơ sở: Mua đều/);
+  assert.match(output[0].json.message, /Giá dầu thay đổi · Nguồn thử · https:\/\/example\.com\/news/);
+  assert.doesNotMatch(output[0].json.message, /Toàn văn bài báo/);
+  assert.equal(output[1].pairedItem.item, 1);
+  assert.equal(output[1].json.to, "stock@example.com");
+  assert.equal(output[1].json.subject, "Bản tin cuối tuần – FPT – 2026-11-27");
+  assert.match(output[1].json.message, /Chưa có dữ liệu đối chiếu với mô hình cơ sở/);
+  assert.doesNotMatch(output[1].json.message, /Dự báo thiếu mô hình cơ sở|Giá dầu/);
+});
+
+test("giữ SMTP bản tin tắt mặc định và thêm liên kết website cùng lưu ý đầu tư", () => {
+  const email = weeklyDigest.nodes.find(({ name }) => name === "Gửi email bản tin");
+  assert.equal(email.type, "n8n-nodes-base.emailSend");
+  assert.equal(email.disabled, true);
+  assert.equal(weeklyDigest.connections["Soạn email bản tin"].main[0][0].node, email.name);
+  assert.equal(evaluate(email.parameters.toEmail, { to: "test@example.com" }), "test@example.com");
+  const message = evaluate(email.parameters.text, { message: "Nội dung thử" }, {}, {
+    APP_PUBLIC_URL: "https://example.com",
+  });
+  assert.match(message, /^Nội dung thử\n\nXem thêm: https:\/\/example\.com\n/);
+  assert.match(message, /không phải khuyến nghị đầu tư\.$/);
 });
