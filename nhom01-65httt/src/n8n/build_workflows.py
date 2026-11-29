@@ -67,6 +67,22 @@ def simple(name, x, y, type_, params=None, version=1):
     }
 
 
+def execute_workflow(name, x, y, workflow_id):
+    node = simple(
+        name,
+        x,
+        y,
+        "n8n-nodes-base.executeWorkflow",
+        {
+            "source": "database",
+            "workflowId": workflow_id,
+            "options": {"waitForSubWorkflow": False},
+        },
+    )
+    node["onError"] = "continueRegularOutput"
+    return node
+
+
 def send_email(name, x, y, *, to, subject, message):
     """Tạo nút Send Email. Chọn credential SMTP trên n8n sau khi import."""
     return simple(
@@ -116,6 +132,9 @@ def workflow(wid, name, nodes, connections):
 RUNNER = "={{ $env.ETL_RUNNER_URL }}"
 BACKEND = "={{ $env.BACKEND_URL }}"
 ALERT_TRIGGERS_WORKFLOW = "alert-triggers-after-close"
+WEEKLY_DIGEST_WORKFLOW = "weekly-digest-after-close"
+ETL_START_LOCAL = "DateTime.fromISO($json.started_at).setZone('Asia/Ho_Chi_Minh')"
+ETL_BUSINESS_DATE = "={{ " + ETL_START_LOCAL + ".toISODate() }}"
 OK_START = "={{ [202, 409].includes($json.statusCode) }}"  # 202 đã nhận, 409 đang bận (bình thường với lịch theo giờ)
 
 
@@ -175,18 +194,8 @@ def hourly():
 
 
 def after_close():
-    alerts = simple(
-        "Lấy điều kiện cảnh báo sau phiên",
-        2600,
-        20,
-        "n8n-nodes-base.executeWorkflow",
-        {
-            "source": "database",
-            "workflowId": ALERT_TRIGGERS_WORKFLOW,
-            "options": {"waitForSubWorkflow": False},
-        },
-    )
-    alerts["onError"] = "continueRegularOutput"
+    alerts = execute_workflow("Lấy điều kiện cảnh báo sau phiên", 2600, 20, ALERT_TRIGGERS_WORKFLOW)
+    digest = execute_workflow("Chạy bản tin cuối tuần", 2860, -160, WEEKLY_DIGEST_WORKFLOW)
     nodes = [
         simple(
             "15h30 các ngày làm việc",
@@ -278,6 +287,8 @@ def after_close():
         if_node("Thành công?", 2080, 100, "={{ $json.status === 'success' }}"),
         simple("Xong", 2340, 20, "n8n-nodes-base.noOp"),
         alerts,
+        if_node("ETL thứ Sáu?", 2600, -160, "={{ " + ETL_START_LOCAL + ".weekday === 5 }}"),
+        digest,
         http(
             "Ghi lỗi vào nhật ký (chuỗi lỗi)",
             2340,
@@ -312,6 +323,8 @@ def after_close():
         ("Còn chạy?", "Thành công?", 1),
         ("Thành công?", "Xong", 0),
         ("Xong", alerts["name"]),
+        ("Xong", "ETL thứ Sáu?"),
+        ("ETL thứ Sáu?", digest["name"], 0),
         ("Thành công?", "Ghi lỗi vào nhật ký (chuỗi lỗi)", 1),
     )
     return workflow(
@@ -366,9 +379,7 @@ def alert_triggers():
             100,
             "GET",
             BACKEND + "/api/internal/alerts/triggers",
-            query={
-                "date": "={{ DateTime.fromISO($json.started_at).setZone('Asia/Ho_Chi_Minh').toISODate() }}"
-            },
+            query={"date": ETL_BUSINESS_DATE},
             never_error=False,
             continue_on_error=False,
         ),
@@ -433,6 +444,38 @@ def alert_triggers():
             ("Đảo chiều dòng tiền?", reversal_email["name"], 0),
             ("Đảo chiều dòng tiền?", negative_news_email["name"], 1),
         ),
+    )
+
+
+def weekly_digest():
+    nodes = [
+        simple("ETL thứ Sáu thành công", 0, 100, "n8n-nodes-base.executeWorkflowTrigger"),
+        simple(
+            "Ghi ngày bản tin",
+            260,
+            100,
+            "n8n-nodes-base.set",
+            {
+                "assignments": {
+                    "assignments": [
+                        {
+                            "id": "digest-date",
+                            "name": "date",
+                            "value": ETL_BUSINESS_DATE,
+                            "type": "string",
+                        }
+                    ]
+                },
+                "options": {},
+            },
+            3.4,
+        ),
+    ]
+    return workflow(
+        WEEKLY_DIGEST_WORKFLOW,
+        "Bản tin cuối tuần - Sau ETL thứ Sáu",
+        nodes,
+        link(("ETL thứ Sáu thành công", "Ghi ngày bản tin")),
     )
 
 
@@ -584,7 +627,7 @@ def alert_sample():
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    for wf in (hourly(), after_close(), rerun_webhook(), alert_sample(), alert_triggers()):
+    for wf in (hourly(), after_close(), rerun_webhook(), alert_sample(), alert_triggers(), weekly_digest()):
         path = OUT / f"{wf['id']}.json"
         path.write_text(json.dumps(wf, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"Đã ghi {path.name}: {len(wf['nodes'])} nút")

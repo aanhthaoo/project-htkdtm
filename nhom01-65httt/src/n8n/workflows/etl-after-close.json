@@ -270,6 +270,42 @@
     },
     {
       "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ DateTime.fromISO($json.started_at).setZone('Asia/Ho_Chi_Minh').weekday === 5 }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "ETL thứ Sáu?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        2600,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": "weekly-digest-after-close",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "name": "Chạy bản tin cuối tuần",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        2860,
+        -160
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
         "method": "POST",
         "url": "={{ $env.BACKEND_URL }}/api/internal/etl/events",
         "sendHeaders": true,
@@ -476,6 +512,22 @@
         [
           {
             "node": "Lấy điều kiện cảnh báo sau phiên",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "ETL thứ Sáu?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ETL thứ Sáu?": {
+      "main": [
+        [
+          {
+            "node": "Chạy bản tin cuối tuần",
             "type": "main",
             "index": 0
           }

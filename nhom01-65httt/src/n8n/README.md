@@ -20,10 +20,11 @@ Workflow đọc biến môi trường của n8n (đặt trong `docker-compose.ym
 | `etl-rerun-webhook` | `POST /webhook/etl-run` body `{"job": "..."}` | Chạy lại thủ công một job; lỗi thì ghi nhật ký và trả 502 | bật |
 | `alert-dispatch-sample` | `POST /webhook/alert-dispatch` | **Mẫu cho TV5:** lấy người đăng ký cảnh báo và đếm số người nhận khi chạy thử. Nút Send Email (SMTP) tắt sẵn. | tắt |
 | `alert-triggers-after-close` | Workflow con của `etl-after-close` sau khi job thành công | Lấy điều kiện theo ngày bắt đầu ETL (giờ Việt Nam), tra người nhận cho đảo chiều dòng tiền và tin tiêu cực, bỏ qua điều kiện có danh sách người nhận rỗng. | gọi từ workflow cha |
+| `weekly-digest-after-close` | Workflow con của `etl-after-close` khi job bắt đầu vào thứ Sáu (giờ Việt Nam) và thành công | Chuẩn bị ngày nghiệp vụ cho bản tin cuối tuần. | gọi từ workflow cha |
 
 Tin tức: job `news` (làm sạch toàn bộ tin, 30–40 phút) **không** nằm trong `after_close`; chạy riêng (ví dụ ban đêm) bằng webhook hoặc thêm workflow lịch riêng.
 
-Import `alert-triggers-after-close` cùng `etl-after-close` để n8n tìm được workflow con theo ID. Workflow con cần `GET /api/internal/alerts/triggers` của TV2 và chạy riêng với lần ETL, nên lỗi gọi API được ghi ở lần chạy con.
+Import `alert-triggers-after-close` và `weekly-digest-after-close` cùng `etl-after-close` để n8n tìm được workflow con theo ID. Luồng cảnh báo cần `GET /api/internal/alerts/triggers` của TV2. Các workflow con chạy riêng với lần ETL.
 
 Các nút **Gửi email đảo chiều dòng tiền** và **Gửi email tin tiêu cực** lấy mã đối tượng, ngày tín hiệu và lý do từ kết quả TV2. Email tin tiêu cực giải thích rằng cảm xúc phản ánh tin trong phiên. Cả hai nút tắt mặc định. Dùng cấu hình SMTP bên dưới để thử với người nhận thử.
 

@@ -24,6 +24,7 @@ WORKFLOW_IDS = {
     "etl-rerun-webhook",
     "alert-dispatch-sample",
     "alert-triggers-after-close",
+    "weekly-digest-after-close",
 }
 
 
@@ -103,8 +104,9 @@ def test_alert_triggers_run_only_after_successful_etl():
     assert [target["node"] for target in success] == ["Xong"]
     assert [target["node"] for target in failure] == ["Ghi lỗi vào nhật ký (chuỗi lỗi)"]
 
-    caller = next(node for node in parent["nodes"] if node["type"] == "n8n-nodes-base.executeWorkflow")
-    assert [target["node"] for target in parent["connections"]["Xong"]["main"][0]] == [caller["name"]]
+    caller = next(node for node in parent["nodes"] if node["name"] == "Lấy điều kiện cảnh báo sau phiên")
+    assert caller["type"] == "n8n-nodes-base.executeWorkflow"
+    assert caller["name"] in [target["node"] for target in parent["connections"]["Xong"]["main"][0]]
     assert caller["parameters"]["workflowId"] == child["id"]
     assert caller["parameters"]["options"]["waitForSubWorkflow"] is False
     assert caller["onError"] == "continueRegularOutput"
@@ -123,6 +125,44 @@ def test_alert_triggers_run_only_after_successful_etl():
     ]
     assert params["options"]["response"]["response"]["neverError"] is False
     assert "onError" not in request
+
+
+def test_weekly_digest_runs_only_after_successful_friday_etl():
+    workflows = load_workflows()
+    parent = workflows["etl-after-close"]
+    child = workflows["weekly-digest-after-close"]
+    gate = next(node for node in parent["nodes"] if node["name"] == "ETL thứ Sáu?")
+    caller = next(node for node in parent["nodes"] if node["name"] == "Chạy bản tin cuối tuần")
+    assert [target["node"] for target in parent["connections"]["Thành công?"]["main"][0]] == ["Xong"]
+    assert gate["name"] in [target["node"] for target in parent["connections"]["Xong"]["main"][0]]
+    assert parent["connections"][gate["name"]]["main"] == [
+        [{"node": caller["name"], "type": "main", "index": 0}]
+    ]
+    assert gate["parameters"]["conditions"]["boolean"] == [
+        {
+            "value1": "={{ DateTime.fromISO($json.started_at).setZone('Asia/Ho_Chi_Minh').weekday === 5 }}",
+            "value2": True,
+        }
+    ]
+    assert caller["type"] == "n8n-nodes-base.executeWorkflow"
+    assert caller["parameters"]["workflowId"] == child["id"]
+    assert caller["parameters"]["options"]["waitForSubWorkflow"] is False
+    assert caller["onError"] == "continueRegularOutput"
+
+    trigger = next(node for node in child["nodes"] if node["name"] == "ETL thứ Sáu thành công")
+    date_node = next(node for node in child["nodes"] if node["name"] == "Ghi ngày bản tin")
+    assert trigger["type"] == "n8n-nodes-base.executeWorkflowTrigger"
+    assert [target["node"] for target in child["connections"][trigger["name"]]["main"][0]] == [
+        date_node["name"]
+    ]
+    assert date_node["parameters"]["assignments"]["assignments"] == [
+        {
+            "id": "digest-date",
+            "name": "date",
+            "value": "={{ DateTime.fromISO($json.started_at).setZone('Asia/Ho_Chi_Minh').toISODate() }}",
+            "type": "string",
+        }
+    ]
 
 
 def test_alert_dispatch_splits_only_session_alerts_with_recipients():
@@ -191,7 +231,14 @@ def test_workflow_da_sinh_khop_ma_nguon():
     spec.loader.exec_module(mod)
     generated = {
         wf["id"]: wf
-        for wf in (mod.hourly(), mod.after_close(), mod.rerun_webhook(), mod.alert_sample(), mod.alert_triggers())
+        for wf in (
+            mod.hourly(),
+            mod.after_close(),
+            mod.rerun_webhook(),
+            mod.alert_sample(),
+            mod.alert_triggers(),
+            mod.weekly_digest(),
+        )
     }
     assert json.loads(json.dumps(generated)) == load_workflows()
 
