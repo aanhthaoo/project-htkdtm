@@ -1,13 +1,10 @@
 month_start_date,etf_name,net_flow_bn,source,note
-2024-07-01,Fubon FTSE Vietnam ETF,-420.5,SSI Research,Dòng vốn ròng tháng 07/2024
-2024-07-01,DCVFMVN DIAMOND ETF,-680.2,SSI Research,Dòng vốn ròng tháng 07/2024
-2024-07-01,DCVFMVN30 ETF,-150.0,SSI Research,Dòng vốn ròng tháng 07/2024
-2024-08-01,Fubon FTSE Vietnam ETF,-210.0,SSI Research,Dòng vốn ròng tháng 08/2024
-2024-08-01,DCVFMVN DIAMOND ETF,-340.5,SSI Research,Dòng vốn ròng tháng 08/2024
-2024-08-01,DCVFMVN30 ETF,45.2,SSI Research,Dòng vốn ròng tháng 08/2024
-2024-09-01,Fubon FTSE Vietnam ETF,-180.4,SSI Research,Dòng vốn ròng tháng 09/2024
-2024-09-01,DCVFMVN DIAMOND ETF,-290.0,SSI Research,Dòng vốn ròng tháng 09/2024
-2024-09-01,DCVFMVN30 ETF,-85.6,SSI Research,Dòng vốn ròng tháng 09/2024
-2024-10-01,Fubon FTSE Vietnam ETF,-510.8,SSI Research,Dòng vốn ròng tháng 10/2024
-2024-10-01,DCVFMVN DIAMOND ETF,-415.2,SSI Research,Dòng vốn ròng tháng 10/2024
-2024-10-01,SSIAM VNFIN LEAD ETF,-62.0,SSI Research,Dòng vốn ròng tháng 10/2024
+2024-07-01,Fubon FTSE Vietnam ETF,-925,https://bnews.vn/co-hoi-de-dong-von-ngoai-dao-chieu-sang-mua-rong/344965.html,Bnews dẫn SSI; số liệu tháng 7/2024; tỷ đồng
+2024-07-01,DCVFMVN DIAMOND ETF,-1480,https://bnews.vn/co-hoi-de-dong-von-ngoai-dao-chieu-sang-mua-rong/344965.html,Bnews dẫn SSI; số liệu tháng 7/2024; tỷ đồng
+2024-07-01,Xtrackers FTSE Vietnam ETF,-316,https://bnews.vn/co-hoi-de-dong-von-ngoai-dao-chieu-sang-mua-rong/344965.html,Bnews dẫn SSI; số liệu tháng 7/2024; tỷ đồng
+2024-09-01,Fubon FTSE Vietnam ETF,-627,https://ftp2.ssi.com.vn/Customers/GDDT/Analyst_Report/Strategy/Bao%20cao%20Chien%20luoc%20Thi%20truong_Thang%2010%202024_SSIResearch.pdf,SSI Research báo cáo chiến lược tháng 10/2024 trang 7; tỷ đồng
+2024-09-01,DCVFMVN DIAMOND ETF,231,https://ftp2.ssi.com.vn/Customers/GDDT/Analyst_Report/Strategy/Bao%20cao%20Chien%20luoc%20Thi%20truong_Thang%2010%202024_SSIResearch.pdf,SSI Research báo cáo chiến lược tháng 10/2024 trang 7; tỷ đồng
+2024-09-01,DCVFMVN30 ETF,-195,https://ftp2.ssi.com.vn/Customers/GDDT/Analyst_Report/Strategy/Bao%20cao%20Chien%20luoc%20Thi%20truong_Thang%2010%202024_SSIResearch.pdf,SSI Research báo cáo chiến lược tháng 10/2024 trang 7; tỷ đồng
+2024-09-01,SSIAM VNFIN LEAD ETF,-26,https://ftp2.ssi.com.vn/Customers/GDDT/Analyst_Report/Strategy/Bao%20cao%20Chien%20luoc%20Thi%20truong_Thang%2010%202024_SSIResearch.pdf,SSI Research báo cáo chiến lược tháng 10/2024 trang 7; tỷ đồng
+2024-09-01,VanEck Vietnam ETF,-109,https://ftp2.ssi.com.vn/Customers/GDDT/Analyst_Report/Strategy/Bao%20cao%20Chien%20luoc%20Thi%20truong_Thang%2010%202024_SSIResearch.pdf,SSI Research báo cáo chiến lược tháng 10/2024 trang 7; tỷ đồng
+2024-09-01,KIM Growth VN30 ETF,88,https://ftp2.ssi.com.vn/Customers/GDDT/Analyst_Report/Strategy/Bao%20cao%20Chien%20luoc%20Thi%20truong_Thang%2010%202024_SSIResearch.pdf,SSI Research báo cáo chiến lược tháng 10/2024 trang 7; tỷ đồng
