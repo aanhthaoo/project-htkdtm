@@ -18,14 +18,17 @@ TRIGGERS = {
     "n8n-nodes-base.webhook",
     "n8n-nodes-base.executeWorkflowTrigger",
 }
+SUBWORKFLOW_EMAIL_COUNTS = {
+    "alert-triggers-after-close": 2,
+    "weekly-digest-after-close": 1,
+    "etl-failure-notification": 1,
+}
 WORKFLOW_IDS = {
     "etl-hourly",
     "etl-after-close",
     "etl-rerun-webhook",
     "alert-dispatch-sample",
-    "alert-triggers-after-close",
-    "weekly-digest-after-close",
-    "etl-failure-notification",
+    *SUBWORKFLOW_EMAIL_COUNTS,
 }
 
 
@@ -66,6 +69,34 @@ def test_workflow_hop_le(wid):
 def test_workflow_khong_chua_bi_mat_ghi_cung():
     text = "".join(p.read_text(encoding="utf-8") for p in WORKFLOWS.glob("*.json"))
     assert "password" not in text.lower() and "localhost" not in text and "127.0.0.1" not in text
+
+
+@pytest.mark.parametrize(("wid", "email_count"), SUBWORKFLOW_EMAIL_COUNTS.items())
+def test_internal_email_workflow_has_reachable_nodes_and_disabled_smtp(wid, email_count):
+    wf = load_workflows()[wid]
+    nodes = wf["nodes"]
+    triggers = [node for node in nodes if node["type"] in TRIGGERS]
+    assert [node["type"] for node in triggers] == ["n8n-nodes-base.executeWorkflowTrigger"]
+    assert wf["active"] is False
+    assert wf["pinData"] == {}
+
+    reachable = set()
+    pending = [triggers[0]["name"]]
+    while pending:
+        name = pending.pop()
+        if name in reachable:
+            continue
+        reachable.add(name)
+        for branch in wf["connections"].get(name, {}).get("main", []):
+            pending.extend(target["node"] for target in branch)
+    assert reachable == {node["name"] for node in nodes}
+
+    email_nodes = [node for node in nodes if node["type"] == "n8n-nodes-base.emailSend"]
+    assert len(email_nodes) == email_count
+    for node in email_nodes:
+        assert node["disabled"] is True
+        assert "credentials" not in node
+        assert node["parameters"]["fromEmail"] == "={{ $env.SMTP_FROM_EMAIL }}"
 
 
 def test_alert_sample_has_disabled_smtp_node_for_each_recipient():
@@ -255,26 +286,22 @@ def test_session_alert_email_uses_linked_trigger_and_recipient(port, node_name, 
     assert "không phải khuyến nghị đầu tư" in params["text"]
 
 
-def test_workflow_da_sinh_khop_ma_nguon():
-    """Sửa build_workflows.py mà quên chạy lại thì test này báo."""
+def test_workflow_da_sinh_khop_ma_nguon(tmp_path, monkeypatch):
+    """Chạy trình sinh vào thư mục tạm rồi kiểm tra toàn bộ JSON đã lưu."""
     spec = importlib.util.spec_from_file_location(
         "build_workflows", ROOT / "src" / "n8n" / "build_workflows.py"
     )
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    generated = {
-        wf["id"]: wf
-        for wf in (
-            mod.hourly(),
-            mod.after_close(),
-            mod.rerun_webhook(),
-            mod.alert_sample(),
-            mod.alert_triggers(),
-            mod.weekly_digest(),
-            mod.etl_failure_notification(),
-        )
-    }
-    assert json.loads(json.dumps(generated)) == load_workflows()
+    output = tmp_path / "workflows"
+    monkeypatch.setattr(mod, "OUT", output)
+    mod.main()
+
+    generated = {path.name: path for path in output.glob("*.json")}
+    tracked = {path.name: path for path in WORKFLOWS.glob("*.json")}
+    assert generated.keys() == tracked.keys()
+    for name, path in generated.items():
+        assert path.read_text(encoding="utf-8") == tracked[name].read_text(encoding="utf-8"), name
 
 
 # ---------------- Bộ chạy ETL ----------------

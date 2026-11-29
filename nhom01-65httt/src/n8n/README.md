@@ -51,7 +51,7 @@ Import `etl-failure-notification` cùng ba workflow ETL. Workflow con nhận `jo
 ## Kiểm thử đã làm
 - Chạy job `after_close` qua webhook: giá và khối ngoại mới (23/11 → 25/11) vào `raw` rồi `dw`; 4 bước (`daily` 40 giây, `dbt_run` 84 giây, `dbt_test` 17 giây, `quality` 8 giây) đều thành công.
 - Kịch bản lỗi: gọi job không tồn tại, n8n ghi một dòng `failed` (trigger `n8n`) vào `app.etl_runs` và trả 502.
-- Cấu trúc workflow được kiểm tra tự động (`tests/unit/test_n8n_workflows_runner.py`): nút hợp lệ, mọi gọi HTTP mang khóa dịch vụ, địa chỉ lấy từ biến môi trường, không có mật khẩu ghi cứng.
+- Từ thư mục `nhom01-65httt/`, chạy `python -m pytest tests/unit/test_n8n_workflows_runner.py` để kiểm tra cấu trúc ba workflow gửi email, cấu hình HTTP nội bộ và đối chiếu toàn bộ JSON sinh lại trong thư mục tạm với các tệp đã lưu.
 - Từ thư mục `nhom01-65httt/`, chạy `node --test tests/unit/test_n8n_alert_dispatch.cjs` để kiểm tra payload, truy vấn bản tin, nhánh người nhận và nội dung email với dữ liệu giả lập.
 
 ## Thêm workflow mới (TV5)
