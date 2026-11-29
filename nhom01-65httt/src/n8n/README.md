@@ -37,6 +37,7 @@ Các nút **Gửi email đảo chiều dòng tiền** và **Gửi email tin tiê
 - Chạy job `after_close` qua webhook: giá và khối ngoại mới (23/11 → 25/11) vào `raw` rồi `dw`; 4 bước (`daily` 40 giây, `dbt_run` 84 giây, `dbt_test` 17 giây, `quality` 8 giây) đều thành công.
 - Kịch bản lỗi: gọi job không tồn tại, n8n ghi một dòng `failed` (trigger `n8n`) vào `app.etl_runs` và trả 502.
 - Cấu trúc workflow được kiểm tra tự động (`tests/unit/test_n8n_workflows_runner.py`): nút hợp lệ, mọi gọi HTTP mang khóa dịch vụ, địa chỉ lấy từ biến môi trường, không có mật khẩu ghi cứng.
+- Từ thư mục `nhom01-65httt/`, chạy `node --test tests/unit/test_n8n_alert_dispatch.cjs` để kiểm tra payload và nhánh người nhận với phản hồi giả lập của backend.
 
 ## Thêm workflow mới (TV5)
 Thêm hàm sinh vào `build_workflows.py` (mẫu: `alert_sample`), đăng ký trong `main()`, thêm id vào bảng trên và test `test_co_du_workflow`. Hoặc dựng trong giao diện n8n, xuất JSON vào thư mục `workflows/`.
