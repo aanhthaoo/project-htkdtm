@@ -35,6 +35,23 @@ Tài liệu chốt định nghĩa các KPI dùng trên 6 dashboard Superset và 
 | 17 | Độ chính xác dự báo dòng tiền ngành | Số dự báo đúng chiều dòng tiền khối ngoại / tổng số dự báo | 0 đến 1 | `ds_prediction.accuracy` | Xấp xỉ mô hình cơ sở "tuần sau giống tuần này" (`ml_ket_qua.md`), nên luôn hiển thị cạnh mô hình cơ sở và kèm lưu ý đầu tư |
 | 18 | Xác suất dòng tiền vào trung bình | Trung bình xác suất mô hình dự báo ngành có dòng tiền khối ngoại vào | 0 đến 1 | `ds_prediction.avg_prob_inflow` | Là xác suất của mô hình, không phải khuyến nghị mua bán; chỉ lấy mô hình mới nhất |
 
+## KPI bổ sung cho Dashboard 5 (Vĩ mô và khối ngoại) và Dashboard 6 (Dự báo và khuyến nghị)
+
+KPI ghi **dự kiến** dựa trên view mới của mục 3.6 (`ds_macro_monthly`, `ds_individual_weekly`, `ds_etf_monthly`, `ds_recommendation`) hoặc metric chưa có trong `spec.py`; sẽ chốt tên metric và công thức khi tạo view (Tuần 5).
+
+| # | KPI | Công thức | Đơn vị | Dataset và metric nguồn | Hạn chế khi đọc |
+|---|-----|-----------|--------|-------------------------|-----------------|
+| 19 | Chỉ số vĩ mô và quốc tế theo ngày | Giá trị của từng chuỗi: USD/VND, DXY, S&P 500, dầu WTI, dầu Brent, vàng, lợi suất Mỹ 10 năm | theo từng chỉ số | `ds_macro_daily.value`, lọc một `indicator_code` | Chỉ đọc khi lọc **một** chỉ số; không cộng hay so sánh trực tiếp giá trị giữa các chỉ số khác đơn vị |
+| 20 | Thay đổi chỉ số so với kỳ trước | (Giá trị kỳ này − kỳ trước) / kỳ trước × 100 | % | `ds_macro_daily.pct_change_prev` | Chuỗi quốc tế có ngày nghỉ khác lịch Việt Nam, nên "kỳ trước" có thể không trùng phiên giao dịch trong nước |
+| 21 | CPI theo tháng (dự kiến) | Giá trị CPI tháng do TV4 nhập từ nguồn chính thức | theo tệp nguồn | `ds_macro_monthly` (view mới, đọc `dw.fact_macro_indicator`, `source = 'manual_csv'`) | Số liệu tháng, công bố trễ: đặt cạnh dòng tiền theo `published_date`, không theo ngày đầu tháng |
+| 22 | Chỉ số sản xuất công nghiệp (dự kiến) | Giá trị SXCN tháng do TV4 nhập | theo tệp nguồn | `ds_macro_monthly` (view mới) | Như KPI 21 |
+| 23 | Xuất khẩu, nhập khẩu, cán cân thương mại (dự kiến) | Kim ngạch xuất khẩu, nhập khẩu; cán cân = xuất khẩu − nhập khẩu | theo tệp nguồn | `ds_macro_monthly` (view mới) | Như KPI 21; số sơ bộ có thể được điều chỉnh ở kỳ công bố sau |
+| 24 | Nhà đầu tư cá nhân mua/bán ròng theo tuần (dự kiến) | Mua − bán của nhà đầu tư cá nhân trong tuần | tỷ đồng | `ds_individual_weekly` (view mới) | Số liệu nhập thủ công theo tuần; là dữ liệu nhà đầu tư cá nhân nên chỉ dùng ở dashboard vai trò `investor`, không cho khách |
+| 25 | Dòng vốn ETF theo tháng (dự kiến) | Tổng dòng vốn vào − ra của các quỹ ETF trong tháng | theo tệp nguồn | `ds_etf_monthly` (view mới) | Số liệu tháng nhập thủ công; không trùng kỳ với dòng tiền ngày |
+| 26 | Khuyến nghị ngành tuần tới (dự kiến) | Hành động, độ chắc chắn, điểm và tín hiệu theo quy tắc khuyến nghị hằng tuần của TV1 | nhãn, điểm | `ds_recommendation` (view mới: tuần, ngành, hành động, độ chắc chắn, điểm, tín hiệu, xác suất) | Kết quả của quy tắc và mô hình, không phải tư vấn đầu tư; luôn kèm lưu ý đầu tư (R7) |
+| 27 | Độ chính xác của mô hình cơ sở (dự kiến) | Tỷ lệ tuần mà chiều dòng tiền ngành tuần sau trùng tuần này | 0 đến 1 | Cần metric mới trong `spec.py` trên `ds_prediction` (`actual_class` tuần này so với tuần trước), kèm test khớp SQL; đối chiếu `docs/ml_ket_qua.md` | Bắt buộc đặt cạnh KPI 17: độ chính xác mô hình chỉ có ý nghĩa khi so với mô hình cơ sở |
+| 28 | Ròng dự báo và ròng thực tế của ngành | Giá trị ròng khối ngoại mô hình dự báo và giá trị thực tế cùng tuần | tỷ đồng | `ds_prediction.predicted_net_bn`, `ds_prediction.actual_net_bn` | Chỉ có dự báo ngoài mẫu walk-forward 2023–2026 của mô hình mới nhất |
+
 ## KPI dùng ở đâu
 
 | Nơi hiển thị | KPI |
@@ -44,8 +61,8 @@ Tài liệu chốt định nghĩa các KPI dùng trên 6 dashboard Superset và 
 | Dashboard 2 – Luân chuyển ngành (`sector-rotation`) | 9, 10, 11 |
 | Dashboard 3 – Nhà đầu tư (`investors`) | 1, 2, 3, 4, 5, 8 |
 | Dashboard 4 – Dòng tiền và tâm lý (`flow-sentiment`) | 10, 12, 14, 15, 16 |
-| Dashboard 5 – Vĩ mô và khối ngoại (`macro`) | 1, 5 (cùng các chuỗi `ds_macro_daily`) |
-| Dashboard 6 – Dự báo và khuyến nghị (`forecast`) | 17, 18 |
+| Dashboard 5 – Vĩ mô và khối ngoại (`macro`) | 1, 5, 19, 20, 21, 22, 23, 24, 25 |
+| Dashboard 6 – Dự báo và khuyến nghị (`forecast`) | 17, 18, 26, 27, 28 |
 | Trang Phân tích ngành | 10, 12, 15 |
 
 ## Kiểm tra
