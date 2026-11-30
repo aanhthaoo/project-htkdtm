@@ -22,6 +22,16 @@ import {
 import ChartState from "./ChartState";
 import { SERIES_COLORS, formatDate, formatNumber } from "./format";
 
+// Có width cố định thì vẽ thẳng, không thì co theo khung cha
+function Sized({ width, height, children }) {
+  if (width) return children;
+  return (
+    <ResponsiveContainer width="100%" height={height}>
+      {children}
+    </ResponsiveContainer>
+  );
+}
+
 export default function TimeSeriesChart({
   title,
   data = [],
@@ -32,6 +42,8 @@ export default function TimeSeriesChart({
   height = 300,
   valueFormatter = formatNumber,
   zeroLine = true,
+  width, // bỏ trống: tự co theo khung; truyền số (px) khi cần kích thước cố định, ví dụ trong test
+  animate = true,
 }) {
   const empty = !Array.isArray(data) || data.length === 0 || series.length === 0;
   const state = <ChartState loading={loading} error={error} empty={empty} height={height} />;
@@ -43,8 +55,8 @@ export default function TimeSeriesChart({
       {showState ? (
         state
       ) : (
-        <ResponsiveContainer width="100%" height={height}>
-          <LineChart data={data} margin={{ top: 8, right: 16, bottom: 8, left: 8 }}>
+        <Sized width={width} height={height}>
+          <LineChart width={width} height={height} data={data} margin={{ top: 8, right: 16, bottom: 8, left: 8 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
             <XAxis dataKey={xKey} tickFormatter={formatDate} tick={{ fontSize: 12 }} minTickGap={24} />
             <YAxis tickFormatter={(v) => formatNumber(v, 0)} tick={{ fontSize: 12 }} width={64} />
@@ -60,10 +72,11 @@ export default function TimeSeriesChart({
                 stroke={s.color ?? SERIES_COLORS[i % SERIES_COLORS.length]}
                 dot={false}
                 strokeWidth={2}
+                isAnimationActive={animate}
               />
             ))}
           </LineChart>
-        </ResponsiveContainer>
+        </Sized>
       )}
     </div>
   );

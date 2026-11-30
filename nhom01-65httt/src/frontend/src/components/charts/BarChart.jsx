@@ -22,6 +22,16 @@ import {
 import ChartState from "./ChartState";
 import { SERIES_COLORS, formatNumber, signColor } from "./format";
 
+// Có width cố định thì vẽ thẳng, không thì co theo khung cha
+function Sized({ width, height, children }) {
+  if (width) return children;
+  return (
+    <ResponsiveContainer width="100%" height={height}>
+      {children}
+    </ResponsiveContainer>
+  );
+}
+
 export default function BarChart({
   title,
   data = [],
@@ -35,6 +45,8 @@ export default function BarChart({
   colorBySign = true,
   color = SERIES_COLORS[0],
   valueFormatter = formatNumber,
+  width, // bỏ trống: tự co theo khung; truyền số (px) khi cần kích thước cố định, ví dụ trong test
+  animate = true,
 }) {
   const empty = !Array.isArray(data) || data.length === 0 || !xKey || !yKey;
   const showState = loading || Boolean(error) || empty;
@@ -46,8 +58,10 @@ export default function BarChart({
       {showState ? (
         <ChartState loading={loading} error={error} empty={empty} height={height} />
       ) : (
-        <ResponsiveContainer width="100%" height={height}>
+        <Sized width={width} height={height}>
           <RechartsBarChart
+            width={width}
+            height={height}
             data={data}
             layout={layout}
             margin={{ top: 8, right: 16, bottom: 8, left: 8 }}
@@ -67,12 +81,12 @@ export default function BarChart({
               </>
             )}
             <Tooltip formatter={(v) => valueFormatter(v)} />
-            <Bar dataKey={yKey} name={label ?? yKey} fill={color}>
+            <Bar dataKey={yKey} name={label ?? yKey} fill={color} isAnimationActive={animate}>
               {colorBySign &&
                 data.map((row, i) => <Cell key={`${row[xKey]}-${i}`} fill={signColor(row[yKey])} />)}
             </Bar>
           </RechartsBarChart>
-        </ResponsiveContainer>
+        </Sized>
       )}
     </div>
   );
