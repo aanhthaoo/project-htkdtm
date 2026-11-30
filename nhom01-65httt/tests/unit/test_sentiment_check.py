@@ -1,5 +1,8 @@
 """Kiểm thử công cụ kiểm tra nhãn cảm xúc của người (không cần cơ sở dữ liệu)."""
 
+import json
+import sys
+
 import pandas as pd
 import pytest
 
@@ -36,3 +39,32 @@ def test_so_sanh_hai_luot_gan_tinh_dung_accuracy_kappa_va_ma_tran_nham():
     assert 0.7 < m["cohen_kappa"] < 0.8
     same = sc.compare(human, human)
     assert same["accuracy"] == 1.0 and same["cohen_kappa"] == pytest.approx(1.0)
+
+
+def test_do_do_nhat_quan_khi_luot_hai_chi_gan_100_bai(tmp_path, monkeypatch):
+    df = frame(["positive", "negative", "neutral"] * 130)
+    df["label_llm"] = ""
+    df.loc[:99, "label_llm"] = df.loc[:99, "label_human"]
+    source = tmp_path / "labels.csv"
+    report = tmp_path / "metrics.json"
+    df.to_csv(source, index=False)
+    monkeypatch.setattr(
+        sys, "argv", ["sentiment_check", str(source), "--no-db", "--json", str(report)]
+    )
+
+    assert sc.main() == 0
+    result = json.loads(report.read_text(encoding="utf-8"))
+    assert result["n"] == 390
+    assert result["human_vs_second_labeler"]["n"] == 100
+    assert result["human_vs_second_labeler"]["cohen_kappa"] == pytest.approx(1.0)
+
+
+def test_bao_nhan_sai_cua_luot_hai_va_cho_phep_o_trong():
+    df = frame(["positive", "negative", "neutral"])
+    df["label_llm"] = ["tích cực", "", "tốt"]
+
+    validated, errors = sc.validate(df)
+
+    assert validated["label_llm"].tolist() == ["positive", "", "tốt"]
+    assert len(errors) == 1
+    assert "Dòng 4" in errors[0] and "lượt hai" in errors[0]

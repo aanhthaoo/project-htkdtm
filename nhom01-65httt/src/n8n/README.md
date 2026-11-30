@@ -96,7 +96,8 @@ Ghi kết quả của mỗi ca kèm ID lần chạy n8n, mã sự kiện ETL n�
 
 - Từ thư mục `nhom01-65httt/`, chạy `python -m pytest tests/unit/test_n8n_workflows_runner.py` để kiểm tra cấu trúc ba workflow gửi email, cấu hình HTTP nội bộ và đối chiếu toàn bộ JSON sinh lại trong thư mục tạm với các tệp đã lưu.
 - Từ thư mục `nhom01-65httt/`, chạy `node --test tests/unit/test_n8n_alert_dispatch.cjs` để kiểm tra payload, truy vấn bản tin, nhánh người nhận và nội dung email với dữ liệu giả lập.
-- Vòng nghiệm thu TV5 đã nạp 7 workflow vào n8n cục bộ. Webhook chạy lại với job thử không hợp lệ trả HTTP 502. Hai execution của lần thử có ID 1 và 2; webhook đã được tắt lại. Hai API TV2 và hộp thư SMTP thử vẫn cần cho nghiệm thu email. Xem [nhật ký kiểm thử](../../docs/loi_kiem_thu.md).
+- Vòng nghiệm thu TV5 đã nạp 7 workflow vào n8n cục bộ. Webhook chạy lại với job thử không hợp lệ trả HTTP 502. Hai execution của lần thử có ID 1 và 2; webhook đã được tắt lại.
+- Ngày 30/11/2026, webhook thử trả HTTP 200 và gọi cả ba workflow con trên n8n 1.76.1 với API giả lập. SMTP cục bộ nhận đúng 4 thư (đảo chiều, tin tiêu cực, bản tin tuần và lỗi ETL), còn điều kiện có danh sách người nhận rỗng gửi 0 thư. Khi có hai API nội bộ TV2, lặp lại trên stack tích hợp. Xem [nhật ký kiểm thử](../../docs/loi_kiem_thu.md).
 
 ## Thêm workflow mới (TV5)
 
