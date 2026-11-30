@@ -5,6 +5,7 @@ Tài liệu chốt định nghĩa các KPI dùng trên 6 dashboard Superset và 
 ## Quy ước chung
 
 - **Đơn vị:** giá trị tiền tính bằng **tỷ đồng**; giá cổ phiếu tính bằng **nghìn đồng**; tỷ lệ tính bằng **%** (riêng `accuracy` từ 0 đến 1).
+- **Đơn vị giá giữa kho và dataset:** kho `dw` lưu giá bằng **đồng** (cột hậu tố `_vnd`, theo `docs/thiet_ke_kho.md` và ràng buộc R9); các dataset Superset (`ds_stock_daily.close_price`) đã quy đổi sang **nghìn đồng**. Khi đối chiếu số trên dashboard với truy vấn trực tiếp vào `dw`, chia giá trong kho cho 1.000.
 - **Nhóm nhà đầu tư (`investor_type`):** `FOREIGN` (khối ngoại), `PROP` (tự doanh), `OTHER_DOMESTIC` (trong nước khác, phần dẫn xuất).
 - **Ngày:** dòng tiền tính theo ngày giao dịch (`trade_date`); tuần bắt đầu thứ Hai (`week_start_date`); tin tức tính theo phiên (`session_date`), bài đăng sau 15h tính vào phiên kế tiếp.
 - **Ngành:** ICB cấp 2 (`icb_l2_code`, `icb_l2_name_vi`).
