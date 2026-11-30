@@ -50,4 +50,6 @@ Tài liệu chốt định nghĩa các KPI dùng trên 6 dashboard Superset và 
 
 ## Kiểm tra
 
-Mọi metric ở trên đã có trong `spec.py` và được kiểm tra khớp SQL gốc bằng `pytest -m smoke tests/smoke/test_superset.py`. KPI nào cần metric mới thì thêm vào `spec.py`, bổ sung test, rồi cập nhật bảng này.
+- Các metric ghi ở cột "Dataset và metric nguồn" của KPI 1–18 đều là metric **đã có** trong `spec.py` (theo `docs/superset_dataset_metric.md`); tài liệu này không thêm metric mới.
+- Test so khớp metric với SQL gốc của nhóm là `pytest -m smoke tests/smoke/test_superset.py`, cần hệ thống đang chạy và đã nạp gói seed. TV3 sẽ chạy test này sau khi nạp dữ liệu và dán kết quả vào PR.
+- KPI nào cần metric hoặc view mới (đánh dấu **dự kiến** ở bảng bổ sung) thì khi thêm vào `spec.py` phải kèm test khớp SQL, rồi cập nhật bảng này.
