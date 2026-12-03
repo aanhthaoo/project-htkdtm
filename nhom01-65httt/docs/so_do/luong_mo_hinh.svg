@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 480" role="img" aria-labelledby="title"><title id="title">Đầu vào, xử lý và đầu ra của mô hình</title>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#475569"/></marker></defs>
+  <rect width="100%" height="100%" fill="white"/>
+  <text x="28" y="41" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#17324d">Đầu vào, xử lý và đầu ra của mô hình</text>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="28" y="70" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="165" y="96" font-size="15" font-weight="bold">Tin đã gắn mã / ngành</text><text x="165" y="119" font-size="14">Văn bản và phiên giao dịch</text></g>
+  <path d="M303 103h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="363" y="70" width="274" height="66" rx="8" fill="#d9eef1" stroke="#37718e"/><text x="500" y="96" font-size="15" font-weight="bold">ml.sentiment</text><text x="500" y="119" font-size="14">Chấm cảm xúc theo bài</text></g>
+  <path d="M638 103h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="698" y="70" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="835" y="96" font-size="15" font-weight="bold">fact_news_sentiment</text><text x="835" y="119" font-size="14">Đối chiếu với nhãn người</text></g>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="28" y="170" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="165" y="196" font-size="15" font-weight="bold">Giá và dòng tiền</text><text x="165" y="219" font-size="14">Đặc trưng từng cổ phiếu</text></g>
+  <path d="M303 203h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="363" y="170" width="274" height="66" rx="8" fill="#d9eef1" stroke="#37718e"/><text x="500" y="196" font-size="15" font-weight="bold">ml.clustering</text><text x="500" y="219" font-size="14">Phân cụm hành vi</text></g>
+  <path d="M638 203h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="698" y="170" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="835" y="196" font-size="15" font-weight="bold">stock_cluster → dim_stock</text><text x="835" y="219" font-size="14">Nhãn cụm dùng trên trang mã</text></g>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="28" y="270" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="165" y="296" font-size="15" font-weight="bold">Dòng tiền theo ngành</text><text x="165" y="319" font-size="14">Đặc trưng đến tuần dự báo</text></g>
+  <path d="M303 303h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="363" y="270" width="274" height="66" rx="8" fill="#d9eef1" stroke="#37718e"/><text x="500" y="296" font-size="15" font-weight="bold">ml.forecast</text><text x="500" y="319" font-size="14">Dự báo ngoài mẫu theo tuần</text></g>
+  <path d="M638 303h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="698" y="270" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="835" y="296" font-size="15" font-weight="bold">fact_prediction</text><text x="835" y="319" font-size="14">So với đường cơ sở quán tính</text></g>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="28" y="370" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="165" y="396" font-size="15" font-weight="bold">Dự báo và cảm xúc</text><text x="165" y="419" font-size="14">Tín hiệu ngành theo tuần</text></g>
+  <path d="M303 403h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="363" y="370" width="274" height="66" rx="8" fill="#d9eef1" stroke="#37718e"/><text x="500" y="396" font-size="15" font-weight="bold">ml.recommend</text><text x="500" y="419" font-size="14">Tổng hợp tín hiệu, backtest</text></g>
+  <path d="M638 403h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="698" y="370" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="835" y="396" font-size="15" font-weight="bold">fact_recommendation</text><text x="835" y="419" font-size="14">Theo dõi dòng tiền và rủi ro</text></g>
+</svg>

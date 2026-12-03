@@ -145,7 +145,7 @@ def macro_series(
     date_to: Annotated[date | None, Query(alias="to")] = None,
     frequency: Literal["daily", "monthly"] = "daily",
 ):
-    """Lọc theo ngày của kỳ quan sát. Chuỗi tháng trả thêm ngày công bố của từng kỳ."""
+    """Lọc theo ngày của kỳ quan sát. Chuỗi tháng bỏ qua các kỳ có ngày công bố trong tương lai."""
     wanted = [c.strip().upper() for c in codes.split(",") if c.strip()]
     if not wanted:
         raise ApiError(422, "validation_error", "Cần ít nhất một mã chỉ số")
@@ -176,7 +176,10 @@ def macro_series(
         if bad:
             raise ApiError(404, "not_found", f"Không có chỉ số: {', '.join(bad)}")
     series: dict[str, MacroSeries] = {}
+    today = date.today()
     for r in rows:
+        if frequency == "monthly" and r.published_date is not None and r.published_date > today:
+            continue
         s = series.setdefault(
             r.indicator_code,
             MacroSeries(code=r.indicator_code, name_vi=r.indicator_name, unit=r.unit, points=[]),
