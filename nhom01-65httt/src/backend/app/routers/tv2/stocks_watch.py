@@ -1,7 +1,6 @@
 """Chi tiết mã, theo dõi, cảnh báo, chatbot (module TV2). Phần tra cứu mã đọc dữ liệu thật từ dw."""
 
 from datetime import date, datetime
-import json
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Response
@@ -330,6 +329,7 @@ def alert_triggers(
     Điều kiện weekly_digest: trả vào thứ Sáu cho mọi entity có đăng ký còn hiệu lực.
     """
     target = biz_date or date.today()
+    target_key = int(target.strftime("%Y%m%d"))
     items: list[AlertTriggerItem] = []
 
     with get_engine().connect() as conn:
@@ -337,21 +337,28 @@ def alert_triggers(
         rows = conn.execute(
             text(
                 """
-                SELECT r.icb_l2_code AS entity_code,
+                SELECT s.icb_l2_code AS entity_code,
                        r.signals,
                        r.reason
                 FROM dw.fact_recommendation r
-                WHERE r.week_start = (
-                    SELECT max(week_start) FROM dw.fact_recommendation
-                    WHERE week_start <= :d
+                JOIN dw.dim_sector s USING (sector_key)
+                WHERE r.model_key = (
+                    SELECT model_key FROM dw.dim_model
+                    WHERE task = 'recommendation'
+                    ORDER BY trained_at DESC LIMIT 1
                 )
-                AND (r.signals::text ILIKE '%reversal_up%' OR r.signals::text ILIKE '%reversal_down%')
+                  AND r.week_start_date_key = (
+                    SELECT max(week_start_date_key)
+                    FROM dw.fact_recommendation
+                    WHERE week_start_date_key <= :dk
+                )
+                  AND (r.signals ILIKE '%reversal_up%' OR r.signals ILIKE '%reversal_down%')
                 """
             ),
-            {"d": target},
+            {"dk": target_key},
         ).all()
         for row in rows:
-            signals = row.signals if isinstance(row.signals, list) else json.loads(row.signals or "[]")
+            signals = [sig.strip() for sig in (row.signals or "").split(",") if sig.strip()]
             direction = "reversal_up" if any("reversal_up" in s for s in signals) else "reversal_down"
             items.append(
                 AlertTriggerItem(
@@ -367,14 +374,18 @@ def alert_triggers(
         rows = conn.execute(
             text(
                 """
-                SELECT s.entity_type, s.entity_code, avg(s.sentiment_score) AS avg_score, count(*) AS cnt
-                FROM dw.fact_news_sentiment s
-                WHERE s.pub_date = (SELECT max(pub_date) FROM dw.fact_news_sentiment WHERE pub_date <= :d)
-                GROUP BY s.entity_type, s.entity_code
-                HAVING count(*) >= 5 AND avg(s.sentiment_score) <= -0.3
+                SELECT f.entity_type, f.entity_code, avg(f.sentiment_score) AS avg_score, count(*) AS cnt
+                FROM dw.fact_news_sentiment f
+                WHERE f.session_date_key = (
+                    SELECT max(session_date_key)
+                    FROM dw.fact_news_sentiment
+                    WHERE session_date_key <= :dk
+                )
+                GROUP BY f.entity_type, f.entity_code
+                HAVING count(*) >= 5 AND avg(f.sentiment_score) <= -0.3
                 """
             ),
-            {"d": target},
+            {"dk": target_key},
         ).all()
         for row in rows:
             items.append(
@@ -451,25 +462,26 @@ def alert_dispatch(_: None = ServiceCall, body: DispatchRequest = ...):
         ).all()
 
         for row in subs:
-            # Thử chèn vào alert_log; nếu trùng khóa thì bỏ qua
-            try:
-                conn.execute(
-                    text(
-                        "INSERT INTO app.alert_log "
-                        "(alert_type, entity_type, entity_code, business_date, user_id) "
-                        "VALUES (:at, :et, :ec, :bd, :uid)"
-                    ),
-                    {
-                        "at": body.alert_type,
-                        "et": body.entity_type,
-                        "ec": body.entity_code,
-                        "bd": body.business_date,
-                        "uid": row.user_id,
-                    },
-                )
+            # Chèn nguyên tử vào alert_log; nếu trùng khóa thì bỏ qua mà không rollback transaction
+            inserted = conn.execute(
+                text(
+                    "INSERT INTO app.alert_log "
+                    "(alert_type, entity_type, entity_code, business_date, user_id) "
+                    "VALUES (:at, :et, :ec, :bd, :uid) "
+                    "ON CONFLICT (alert_type, entity_type, entity_code, business_date, user_id) "
+                    "DO NOTHING RETURNING id"
+                ),
+                {
+                    "at": body.alert_type,
+                    "et": body.entity_type,
+                    "ec": body.entity_code,
+                    "bd": body.business_date,
+                    "uid": row.user_id,
+                },
+            ).first()
+            if inserted is not None:
                 recipients.append(Recipient(user_id=row.user_id, email=row.email, full_name=row.full_name))
-            except IntegrityError:
+            else:
                 skipped += 1
-                conn.rollback()
 
     return DispatchResponse(recipients=recipients, skipped=skipped)
