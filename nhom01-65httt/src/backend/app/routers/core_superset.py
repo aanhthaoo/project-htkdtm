@@ -36,6 +36,11 @@ DASHBOARDS: dict[str, dict] = {
         "min_role": "investor",
         "title": "Dòng tiền và tâm lý",
     },
+    "forecast": {
+        "slug": "forecast",
+        "min_role": "investor",
+        "title": "Dự báo và khuyến nghị",
+    },
 }
 
 
