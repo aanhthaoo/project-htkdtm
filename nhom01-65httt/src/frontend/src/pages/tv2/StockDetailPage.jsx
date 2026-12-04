@@ -158,15 +158,19 @@ export default function StockDetailPage() {
             rows={prices.data.items.slice().reverse()}
             columns={[
               { key: "date", label: "Ngày" },
-              { key: "close_vnd",  label: "Đóng cửa", render: fmtVnd },
-              { key: "pct_change", label: "% thay đổi",
-                render: (v) => (
-                  <span className={v >= 0 ? "text-green-600" : "text-red-600"}>
-                    {v !== null ? (v >= 0 ? "+" : "") + v.toFixed(2) + "%" : "—"}
+              { key: "close_vnd", label: "Đóng cửa", render: (row) => fmtVnd(row.close_vnd) },
+              {
+                key: "pct_change",
+                label: "% thay đổi",
+                render: (row) => (
+                  <span className={(row.pct_change ?? 0) >= 0 ? "text-green-600" : "text-red-600"}>
+                    {row.pct_change !== null && row.pct_change !== undefined
+                      ? (row.pct_change >= 0 ? "+" : "") + row.pct_change.toFixed(2) + "%"
+                      : "—"}
                   </span>
                 ),
               },
-              { key: "total_value_bn", label: "GTGD (tỷ đ)", render: fmtBn },
+              { key: "total_value_bn", label: "GTGD (tỷ đ)", render: (row) => fmtBn(row.total_value_bn) },
             ]}
           />
         )}
@@ -184,15 +188,15 @@ export default function StockDetailPage() {
               { key: "date", label: "Ngày" },
               {
                 key: "foreign_net_bn", label: "Khối ngoại",
-                render: (v) => <span className={flowColor(v)}>{fmtBn(v)}</span>,
+                render: (row) => <span className={flowColor(row.foreign_net_bn)}>{fmtBn(row.foreign_net_bn)}</span>,
               },
               {
                 key: "proprietary_net_bn", label: "Tự doanh",
-                render: (v) => <span className={flowColor(v)}>{fmtBn(v)}</span>,
+                render: (row) => <span className={flowColor(row.proprietary_net_bn)}>{fmtBn(row.proprietary_net_bn)}</span>,
               },
               {
                 key: "retail_net_bn", label: "Trong nước khác",
-                render: (v) => <span className={flowColor(v)}>{fmtBn(v)}</span>,
+                render: (row) => <span className={flowColor(row.retail_net_bn)}>{fmtBn(row.retail_net_bn)}</span>,
               },
             ]}
           />

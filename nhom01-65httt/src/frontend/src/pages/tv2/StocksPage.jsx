@@ -29,11 +29,11 @@ export default function StocksPage() {
             columns={[
               { key: "symbol", label: "Mã" },
               {
-                key: "symbol",
+                key: "actions",
                 label: "Chi tiết",
-                render: (sym) => (
+                render: (row) => (
                   <button
-                    onClick={() => navigate(`/stocks/${sym}`)}
+                    onClick={() => navigate(`/stocks/${row.symbol}`)}
                     className="text-blue-600 underline text-sm"
                   >
                     Xem
