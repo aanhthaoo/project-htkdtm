@@ -374,6 +374,17 @@ class DashboardSpec:
 # Dashboard mẫu để kiểm tra vòng nhúng + phân quyền (TV3 dựng 6 dashboard thật theo cùng cách này)
 DASHBOARDS: list[DashboardSpec] = [
     DashboardSpec(
+        "overview",
+        "Tổng quan thị trường",
+        [
+            "Khối ngoại mua/bán ròng phiên gần nhất",
+            "Giá trị giao dịch thị trường",
+            "VN-Index đóng cửa",
+            "Mua/bán ròng 20 phiên theo nhóm nhà đầu tư",
+            "Top ngành khối ngoại mua/bán ròng 4 tuần",
+        ],
+    ),
+    DashboardSpec(
         "tong-quan-demo",
         "Tổng quan (mẫu, khách xem được)",
         ["[Thử] Mua/bán ròng theo nhóm nhà đầu tư", "[Thử] Lũy kế mua/bán ròng"],
