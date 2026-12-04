@@ -419,6 +419,15 @@ DASHBOARDS: list[DashboardSpec] = [
         ],
     ),
     DashboardSpec(
+        "forecast",
+        "Dự báo và khuyến nghị",
+        [
+            "Độ chính xác dự báo theo tháng",
+            "Xác suất dòng tiền khối ngoại vào theo ngành và tuần",
+            "Dòng tiền ròng dự báo và thực tế theo tuần",
+        ],
+    ),
+    DashboardSpec(
         "tong-quan-demo",
         "Tổng quan (mẫu, khách xem được)",
         ["[Thử] Mua/bán ròng theo nhóm nhà đầu tư", "[Thử] Lũy kế mua/bán ròng"],
