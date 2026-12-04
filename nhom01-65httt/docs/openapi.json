@@ -918,6 +918,15 @@
       },
       "FlowSeries": {
         "properties": {
+          "granularity": {
+            "default": "day",
+            "enum": [
+              "day",
+              "week"
+            ],
+            "title": "Granularity",
+            "type": "string"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/FlowPoint"
@@ -4564,6 +4573,20 @@
               "minimum": 1,
               "title": "Days",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "granularity",
+            "required": false,
+            "schema": {
+              "default": "day",
+              "enum": [
+                "day",
+                "week"
+              ],
+              "title": "Granularity",
+              "type": "string"
             }
           }
         ],

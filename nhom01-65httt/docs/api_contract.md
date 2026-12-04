@@ -43,7 +43,7 @@ Cột "Dữ liệu": **thật** = đọc từ `dw`/`app`; **stub** = mẫu đún
 | Ngành | `GET /api/sectors/flow?from=&to=&granularity=day\|week\|month&investor_type=` | investor | thật | TV3 |
 | | `GET /api/sectors/{icb_l2_code}` | investor | **stub** | TV3 |
 | Mã | `GET /api/stocks?query=&exchange=&sector=` | investor | thật | TV2 |
-| | `GET /api/stocks/{symbol}`, `/prices`, `/flow` | investor | thật | TV2 |
+| | `GET /api/stocks/{symbol}`, `/prices?from=&to=&days=`, `/flow?from=&to=&investor_type=&days=&granularity=day\|week` | investor | thật | TV2 |
 | | `GET /api/stocks/top-net?side=buy\|sell&investor_type=&period=&limit=` | investor | thật | TV3 |
 | Tin tức | `GET /api/news?symbol=&sector=&from=&to=` | guest (tối đa 5 tin) / investor | thật (cảm xúc `null` với bài không nhắc mã/ngành nào) | TV5 |
 | | `GET /api/news/highlights` | guest | thật | TV5 |
@@ -53,8 +53,8 @@ Cột "Dữ liệu": **thật** = đọc từ `dw`/`app`; **stub** = mẫu đún
 | | `GET /api/predictions/accuracy?weeks=` | investor | **stub** | TV4 |
 | | `GET /api/recommendations?week=` | investor | thật (N9) | TV4 |
 | Theo dõi | `GET/POST /api/watchlist`, `DELETE /api/watchlist/{id}` | investor | thật | TV2 |
-| Cảnh báo | `POST /api/alerts/subscriptions`, `DELETE /api/alerts/subscriptions/{id}` | investor | thật | TV2 |
-| Chatbot | `POST /api/chat` | investor | **stub** | TV2 |
+| Cảnh báo | `GET /api/alerts/subscriptions`, `POST /api/alerts/subscriptions`, `DELETE /api/alerts/subscriptions/{id}` | investor | thật | TV2 |
+| Chatbot | `POST /api/chat` | investor | thật (15 truy vấn cố định trên `dw`, có bộ định tuyến dự phòng không cần khóa LLM) | TV2 |
 | Quản trị | `GET /api/admin/users`, `PATCH /api/admin/users/{id}` | admin | thật | TV2 |
 | | `GET /api/admin/sources`, `PUT /api/admin/sources/{code}` | admin | thật | TV2 |
 | | `GET /api/admin/models` | admin | thật | TV2 |
@@ -69,7 +69,7 @@ Cột "Dữ liệu": **thật** = đọc từ `dw`/`app`; **stub** = mẫu đún
 
 **API mô hình.** `/ml/predict` nhận `target_week_start` (thứ Hai, chỉ chân trời 1 tuần), trả 404 nếu không có dự báo tuần đó. `/ml/cluster` nhận tối đa 500 mã, trả `unknown` cho mã không có trong kho. `/ml/sentiment` nhận tối đa 100 văn bản.
 
-Khác bản nháp N2: giá dùng `_vnd` (đồng); thêm `/api/superset/*`, `/api/internal/etl/events`, `/api/admin/dq-log` có `failed_only`; `/api/stocks/top-net` có `limit`; `/api/sectors/flow` trả thêm `granularity`.
+Khác bản nháp N2: giá dùng `_vnd` (đồng); thêm `/api/superset/*`, `/api/internal/etl/events`, `/api/admin/dq-log` có `failed_only`; `/api/stocks/top-net` có `limit`; `/api/sectors/flow` trả thêm `granularity`; `/api/stocks/{symbol}/prices` và `/flow` có tham số `days` (1–1000, mặc định 90) và `/flow` có `granularity=day|week`; bổ sung `GET /api/alerts/subscriptions`; `/api/chat` chuyển sang dữ liệu thật.
 
 ## 3. Luồng đăng nhập và phân quyền
 
