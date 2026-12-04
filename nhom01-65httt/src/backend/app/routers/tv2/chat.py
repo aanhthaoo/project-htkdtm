@@ -56,6 +56,13 @@ def _stock_symbol(message: str) -> str | None:
     return found[0] if found else None
 
 
+def _two_stock_symbols(message: str) -> tuple[str, str] | None:
+    ignore = {"USD", "VND", "USDVND", "VN", "DXY", "ETF", "ICB", "API", "SQL", "VN30"}
+    found = [s for s in re.findall(r"\b[A-Z]{2,6}[0-9]?\b", message.upper()) if s not in ignore]
+    unique = list(dict.fromkeys(found))
+    return (unique[0], unique[1]) if len(unique) >= 2 else None
+
+
 def _stock_price(symbol: str) -> tuple[str, list[ChatSource], str]:
     with get_engine().connect() as conn:
         row = conn.execute(text("""
@@ -242,6 +249,122 @@ def _market() -> tuple[str, list[ChatSource], str]:
     return f"Phiên gần nhất {row.trade_date}: VN-Index {float(row.vnindex_close):,.2f}; khối ngoại ròng {float(row.foreign_net_bn or 0):+,.1f} tỷ đồng.", [ChatSource(title="dw.mv_market_daily_kpi")], "market"
 
 
+def _compare_stocks(sym1: str, sym2: str) -> tuple[str, list[ChatSource], str]:
+    with get_engine().connect() as conn:
+        rows = conn.execute(
+            text("""
+                SELECT symbol, investor_type, sum(net_value_bn) AS net_bn
+                FROM dw.ds_stock_flow_daily
+                WHERE symbol IN (:s1, :s2)
+                  AND trade_date >= (SELECT max(trade_date) FROM dw.ds_stock_flow_daily) - 29
+                GROUP BY symbol, investor_type
+                ORDER BY symbol, investor_type
+            """),
+            {"s1": sym1, "s2": sym2},
+        ).all()
+    if not rows:
+        return f"Không có dữ liệu dòng tiền 30 phiên để so sánh {sym1} và {sym2}.", [], "compare_stocks"
+    grouped: dict[str, list[str]] = {sym1: [], sym2: []}
+    for r in rows:
+        grouped.setdefault(r.symbol, []).append(f"{r.investor_type}: {float(r.net_bn):+,.1f} tỷ")
+    parts = [f"{sym}: {', '.join(vals) if vals else 'chưa có dữ liệu'}" for sym, vals in grouped.items()]
+    return (
+        f"So sánh dòng tiền ròng 30 phiên ({sym1} vs {sym2}): " + " | ".join(parts),
+        [ChatSource(title="dw.ds_stock_flow_daily")],
+        "compare_stocks",
+    )
+
+
+def _sector_sentiment(message: str) -> tuple[str, list[ChatSource], str]:
+    with get_engine().connect() as conn:
+        rows = conn.execute(text("""
+            SELECT s.icb_l2_name_vi,
+                   avg(f.sentiment_score) AS avg_score,
+                   count(*) AS article_count
+            FROM dw.fact_news_sentiment f
+            JOIN dw.dim_sector s ON s.icb_l2_code = f.entity_code AND s.sector_code = s.icb_l2_code || '_NA'
+            WHERE f.entity_type = 'SECTOR'
+              AND f.session_date_key >= (
+                  SELECT max(session_date_key) - 7 FROM dw.fact_news_sentiment
+              )
+            GROUP BY s.icb_l2_name_vi
+            ORDER BY article_count DESC, avg_score DESC
+            LIMIT 5
+        """)).all()
+    if not rows:
+        return "Chưa có dữ liệu cảm xúc tin tức theo ngành gần đây.", [], "sector_sentiment"
+    parts = [
+        f"{r.icb_l2_name_vi}: điểm TB {float(r.avg_score):+.2f} ({int(r.article_count)} bài)"
+        for r in rows
+    ]
+    return (
+        "Cảm xúc tin tức theo ngành gần đây (chỉ có ý nghĩa cùng phiên): " + "; ".join(parts),
+        [ChatSource(title="dw.fact_news_sentiment; dw.dim_sector")],
+        "sector_sentiment",
+    )
+
+
+def _usdvnd() -> tuple[str, list[ChatSource], str]:
+    with get_engine().connect() as conn:
+        row = conn.execute(text("""
+            SELECT trade_date, value, pct_change_prev
+            FROM dw.ds_macro_daily
+            WHERE indicator_code = 'USDVND'
+            ORDER BY trade_date DESC
+            LIMIT 1
+        """)).first()
+    if not row:
+        return "Chưa có dữ liệu tỷ giá USD/VND.", [], "usdvnd"
+    chg = f"{float(row.pct_change_prev):+.2f}%" if row.pct_change_prev is not None else "—"
+    return (
+        f"Tỷ giá USD/VND phiên {row.trade_date}: {float(row.value):,.2f} (thay đổi {chg}).",
+        [ChatSource(title="dw.ds_macro_daily")],
+        "usdvnd",
+    )
+
+
+SIGNAL_EXPLANATIONS = {
+    "forecast_inflow": "forecast_inflow: mô hình dự báo dòng tiền khối ngoại tuần tới nghiêng về mua ròng.",
+    "forecast_outflow": "forecast_outflow: mô hình dự báo dòng tiền khối ngoại tuần tới nghiêng về bán ròng.",
+    "reversal_up": "reversal_up: tín hiệu đảo chiều từ bán ròng sang mua ròng theo quy tắc khuyến nghị.",
+    "reversal_down": "reversal_down: tín hiệu đảo chiều từ mua ròng sang bán ròng theo quy tắc khuyến nghị.",
+    "sentiment_up": "sentiment_up: cảm xúc tin tức ngành tuần qua nghiêng tích cực.",
+    "sentiment_down": "sentiment_down: cảm xúc tin tức ngành tuần qua nghiêng tiêu cực.",
+    "positive_news_outflow": "positive_news_outflow (lệch pha): tin tức tích cực nhưng dòng tiền thực tế đang rút ra.",
+    "negative_news_inflow": "negative_news_inflow (lệch pha): tin tức tiêu cực nhưng khối ngoại vẫn đang mua ròng.",
+}
+
+
+def _explain_signal(message: str) -> tuple[str, list[ChatSource], str]:
+    m = message.lower()
+    for code, desc in SIGNAL_EXPLANATIONS.items():
+        if code in m:
+            return (
+                desc + " Lưu ý: tín hiệu dùng theo dõi dòng tiền, không phải khuyến nghị mua/bán.",
+                [ChatSource(title="docs/ml_ket_qua.md (mục 5)")],
+                "explain_signal",
+            )
+    if "lệch pha" in m or "mismatch" in m:
+        return (
+            "Lệch pha (mismatch) xảy ra khi cảm xúc tin tức ngược chiều dòng tiền (positive_news_outflow hoặc negative_news_inflow), cần theo dõi thận trọng.",
+            [ChatSource(title="docs/ml_ket_qua.md (mục 5)")],
+            "explain_signal",
+        )
+    if "đảo chiều" in m or "reversal" in m:
+        return (
+            "Tín hiệu đảo chiều (reversal_up / reversal_down) ghi nhận khi dự báo/dòng tiền chuyển hướng so với tuần trước đó.",
+            [ChatSource(title="docs/ml_ket_qua.md (mục 5)")],
+            "explain_signal",
+        )
+    return (
+        "Các tín hiệu khuyến nghị gồm: dự báo dòng tiền (forecast_inflow/outflow), đảo chiều (reversal_up/down), "
+        "cảm xúc (sentiment_up/down) và lệch pha (positive_news_outflow, negative_news_inflow). "
+        "Ngưỡng được đặt cố định và không phải lời khuyên đầu tư.",
+        [ChatSource(title="docs/ml_ket_qua.md (mục 5)")],
+        "explain_signal",
+    )
+
+
 TERMS = {
     "khối ngoại": "Khối ngoại là dòng tiền ròng của nhà đầu tư nước ngoài.",
     "tự doanh": "Tự doanh là giao dịch của công ty chứng khoán cho tài khoản công ty, không phải khuyến nghị.",
@@ -252,6 +375,15 @@ TERMS = {
 
 def _fallback(message: str) -> tuple[str, list[ChatSource], str] | None:
     m = message.lower()
+    pair = _two_stock_symbols(message)
+    if pair and any(x in m for x in ("so sánh", "với", "hay", "giữa", "dòng tiền")):
+        return _compare_stocks(pair[0], pair[1])
+    if any(x in m for x in ("usd/vnd", "usdvnd", "tỷ giá", "đô la")):
+        return _usdvnd()
+    if any(x in m for x in ("cảm xúc ngành", "cảm xúc tin", "tâm lý ngành")) or ("cảm xúc" in m and "ngành" in m):
+        return _sector_sentiment(message)
+    if any(x in m for x in ("tín hiệu", "lệch pha", "mismatch", "reversal_up", "reversal_down", "positive_news_outflow", "negative_news_inflow")):
+        return _explain_signal(message)
     symbol = _stock_symbol(message)
     if any(x in m for x in ("thuật ngữ", "nghĩa là", "giải thích", "khối ngoại", "tự doanh", "tỷ trọng", "cảm xúc")):
         for term, answer in TERMS.items():
@@ -284,7 +416,11 @@ def _llm_route(message: str) -> tuple[str, dict[str, Any]] | None:
     model = os.environ.get("CHAT_LLM_MODEL", "gpt-4o-mini")
     if not api_key or not endpoint:
         return None
-    query_names = ["stock_price", "stock_flow", "top_net", "sector_flow", "prediction", "recommendation", "news", "cluster", "market", "accuracy", "term"]
+    query_names = [
+        "stock_price", "stock_flow", "compare_stocks", "top_net", "sector_flow",
+        "sector_sentiment", "prediction", "recommendation", "explain_signal",
+        "news", "cluster", "market", "usdvnd", "accuracy", "term",
+    ]
     prompt = (
         "Chỉ trả JSON hợp lệ với query và params. Không sinh SQL. "
         f"query thuộc: {query_names}. params có thể chứa symbol. Câu hỏi: {message[:1000]}"
@@ -328,14 +464,22 @@ def chat(body: ChatRequest, user: InvestorUser):
                     answer, sources, query_name = _stock_price(symbol)
                 elif query_name == "stock_flow" and symbol:
                     answer, sources, query_name = _stock_flow(symbol)
+                elif query_name == "compare_stocks":
+                    pair = _two_stock_symbols(body.message)
+                    if pair:
+                        answer, sources, query_name = _compare_stocks(pair[0], pair[1])
                 elif query_name == "top_net":
                     answer, sources, query_name = _top_net()
                 elif query_name == "sector_flow":
                     answer, sources, query_name = _sector_flow(body.message)
+                elif query_name == "sector_sentiment":
+                    answer, sources, query_name = _sector_sentiment(body.message)
                 elif query_name == "prediction":
                     answer, sources, query_name = _prediction()
                 elif query_name == "recommendation":
                     answer, sources, query_name = _recommendation()
+                elif query_name == "explain_signal":
+                    answer, sources, query_name = _explain_signal(body.message)
                 elif query_name == "accuracy":
                     answer, sources, query_name = _accuracy()
                 elif query_name == "news":
@@ -344,6 +488,8 @@ def chat(body: ChatRequest, user: InvestorUser):
                     answer, sources, query_name = _cluster(symbol)
                 elif query_name == "market":
                     answer, sources, query_name = _market()
+                elif query_name == "usdvnd":
+                    answer, sources, query_name = _usdvnd()
                 elif query_name == "term":
                     answer = next((v for k, v in TERMS.items() if k in body.message.lower()), "Thuật ngữ không thuộc từ điển cố định.")
                     sources = [ChatSource(title="Từ điển thuật ngữ hệ thống")]
