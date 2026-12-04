@@ -138,7 +138,46 @@ def sectors_flow(
     )
 
 
-# ---------------- GET /api/sectors/{icb_l2_code} (stub) ----------------
+# ---------------- GET /api/sectors/{icb_l2_code} (nhà đầu tư) ----------------
+# Ngưỡng đổi điểm cảm xúc trung bình (-1..1) thành nhãn; điểm nằm giữa hai ngưỡng là trung tính.
+SENTIMENT_POSITIVE = 0.1
+SENTIMENT_NEGATIVE = -0.1
+
+# SQL gốc của từng phần, dùng lại trong test smoke để so số liệu.
+SQL_SECTOR_NAME = (
+    "SELECT icb_l2_name_vi FROM dw.ds_sector_flow_weekly WHERE icb_l2_code = :c LIMIT 1"
+)
+SQL_SECTOR_WEEKS = (
+    "SELECT week_start_date, net_value_bn FROM dw.ds_sector_flow_weekly "
+    "WHERE icb_l2_code = :c AND investor_type = :it "
+    "ORDER BY week_start_date DESC LIMIT :n"
+)
+# Một bài nhắc nhiều mã cùng ngành có nhiều dòng; lấy DISTINCT theo bài để mỗi bài tính một lần.
+SQL_SECTOR_SENTIMENT = (
+    "SELECT week_start_date, avg(sentiment_score) AS score, count(*) AS n_articles "
+    "FROM (SELECT DISTINCT week_start_date, article_key, sentiment_score "
+    "      FROM dw.ds_news_sentiment WHERE icb_l2_code = :c) a "
+    "GROUP BY week_start_date ORDER BY week_start_date DESC LIMIT 1"
+)
+SQL_SECTOR_TOP_STOCKS = (
+    "SELECT symbol, sum(net_value_bn) AS net FROM dw.ds_stock_flow_daily "
+    "WHERE icb_l2_code = :c AND investor_type = :it AND week_start_date >= :d1 "
+    "GROUP BY symbol HAVING sum(net_value_bn) IS NOT NULL "
+    "ORDER BY abs(sum(net_value_bn)) DESC, symbol LIMIT :lim"
+)
+
+
+def sentiment_label(score: float | None) -> str | None:
+    """Đổi điểm cảm xúc trung bình thành nhãn positive / neutral / negative (None nếu không có tin)."""
+    if score is None:
+        return None
+    if score >= SENTIMENT_POSITIVE:
+        return "positive"
+    if score <= SENTIMENT_NEGATIVE:
+        return "negative"
+    return "neutral"
+
+
 class TopStock(BaseModel):
     symbol: str
     net_bn: float
@@ -154,15 +193,56 @@ class SectorDetail(StubFlag):
 
 
 @router.get("/api/sectors/{icb_l2_code}", response_model=SectorDetail)
-def sector_detail(icb_l2_code: str, user: InvestorUser):
-    """STUB: chi tiết ngành (dòng tiền, cảm xúc, top mã). TV3 hoàn thiện; schema đã chốt."""
+def sector_detail(
+    icb_l2_code: str,
+    user: InvestorUser,
+    weeks: Annotated[int, Query(ge=4, le=104, description="Số tuần dòng tiền")] = 26,
+    investor_type: InvestorType = "FOREIGN",
+    top_weeks: Annotated[int, Query(ge=1, le=26, description="Số tuần tính top mã")] = 4,
+    limit: Annotated[int, Query(ge=1, le=20, description="Số mã trong top")] = 5,
+):
+    """Chi tiết một ngành ICB cấp 2.
+
+    - `net_bn_by_week`: mua/bán ròng của nhóm `investor_type` (mặc định khối ngoại)
+      trong `weeks` tuần gần nhất có dữ liệu, cũ trước mới sau.
+    - `sentiment_label`: nhãn cảm xúc tin của ngành trong tuần gần nhất có tin
+      (tin nhắc ngành hoặc nhắc mã thuộc ngành), None nếu ngành chưa có tin.
+    - `top_stocks`: các mã có giá trị ròng lớn nhất về độ lớn (cả vào lẫn ra) trong
+      `top_weeks` tuần cuối của chuỗi trên; dấu của `net_bn` cho biết vào (+) hay ra (-).
+    """
+    with get_engine().connect() as conn:
+        name = conn.execute(text(SQL_SECTOR_NAME), {"c": icb_l2_code}).scalar()
+        if name is None:
+            raise ApiError(404, "not_found", "Không có ngành này")
+        week_rows = list(
+            reversed(
+                conn.execute(
+                    text(SQL_SECTOR_WEEKS),
+                    {"c": icb_l2_code, "it": investor_type, "n": weeks},
+                ).all()
+            )
+        )
+        senti = conn.execute(text(SQL_SECTOR_SENTIMENT), {"c": icb_l2_code}).first()
+        top_rows = []
+        if week_rows:
+            d1 = week_rows[max(len(week_rows) - top_weeks, 0)].week_start_date
+            top_rows = conn.execute(
+                text(SQL_SECTOR_TOP_STOCKS),
+                {"c": icb_l2_code, "it": investor_type, "d1": d1, "lim": limit},
+            ).all()
     return SectorDetail(
-        stub=True,
+        stub=False,
         icb_l2_code=icb_l2_code,
-        name_vi="Ngân hàng",
-        net_bn_by_week=[{"week_start_date": "2026-11-16", "net_bn": 120.4}],
-        sentiment_label=None,
-        top_stocks=[TopStock(symbol="VCB", net_bn=85.2)],
+        name_vi=name,
+        net_bn_by_week=[
+            {
+                "week_start_date": r.week_start_date.isoformat(),
+                "net_bn": round(r.net_value_bn, 2) if r.net_value_bn is not None else None,
+            }
+            for r in week_rows
+        ],
+        sentiment_label=sentiment_label(senti.score if senti else None),
+        top_stocks=[TopStock(symbol=r.symbol, net_bn=round(r.net, 2)) for r in top_rows],
     )
 
 
