@@ -119,12 +119,31 @@ def test_news_query(monkeypatch):
 
 def test_fallback_routing(monkeypatch):
     engine, _ = _mock_engine(
-        rows=[SimpleNamespace(symbol="VNM", investor_type="FOREIGN", net_bn=10.0)],
+        rows=[
+            SimpleNamespace(symbol="VNM", investor_type="FOREIGN", net_bn=10.0),
+            SimpleNamespace(symbol="FPT", investor_type="FOREIGN", net_bn=-5.0),
+        ],
         first_row=SimpleNamespace(trade_date=date(2026, 11, 27), value=25400.0, pct_change_prev=0.0),
     )
     monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
 
+    assert chat_mod._stock_symbol("tin VNM") == "VNM"
     assert chat_mod._fallback("So sánh VNM và FPT")[2] == "compare_stocks"
     assert chat_mod._fallback("Tỷ giá USD/VND hôm nay")[2] == "usdvnd"
     assert chat_mod._fallback("Giải thích tín hiệu lệch pha")[2] == "explain_signal"
     assert chat_mod._fallback("Hôm nay ăn gì?") is None
+
+
+def test_chat_fallback_exception_and_refusal(monkeypatch):
+    engine, _ = _mock_engine()
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+    monkeypatch.setattr(chat_mod, "_fallback", lambda _m: (_ for _ in ()).throw(RuntimeError("db err")))
+    monkeypatch.setattr(chat_mod, "_llm_route", lambda _m: None)
+
+    resp = chat_mod.chat(
+        chat_mod.ChatRequest(message="Hôm nay ăn gì?"),
+        SimpleNamespace(id=999),
+    )
+    assert resp.stub is False
+    assert "không phải khuyến nghị đầu tư" in resp.answer.lower()
+

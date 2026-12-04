@@ -51,16 +51,27 @@ def _rate_allowed(user_id: int) -> bool:
     return True
 
 
+def _valid_symbols(message: str) -> list[str]:
+    candidates = list(dict.fromkeys(re.findall(r"\b[A-Z]{2,6}[0-9]?\b", message.upper())))
+    if not candidates:
+        return []
+    with get_engine().connect() as conn:
+        rows = conn.execute(
+            text("SELECT symbol FROM dw.dim_stock WHERE security_type = 'STOCK' AND symbol = ANY(:syms)"),
+            {"syms": candidates},
+        ).all()
+    valid = {r.symbol for r in rows}
+    return [c for c in candidates if c in valid]
+
+
 def _stock_symbol(message: str) -> str | None:
-    found = re.findall(r"\b[A-Z]{2,6}[0-9]?\b", message.upper())
-    return found[0] if found else None
+    syms = _valid_symbols(message)
+    return syms[0] if syms else None
 
 
 def _two_stock_symbols(message: str) -> tuple[str, str] | None:
-    ignore = {"USD", "VND", "USDVND", "VN", "DXY", "ETF", "ICB", "API", "SQL", "VN30"}
-    found = [s for s in re.findall(r"\b[A-Z]{2,6}[0-9]?\b", message.upper()) if s not in ignore]
-    unique = list(dict.fromkeys(found))
-    return (unique[0], unique[1]) if len(unique) >= 2 else None
+    syms = _valid_symbols(message)
+    return (syms[0], syms[1]) if len(syms) >= 2 else None
 
 
 def _stock_price(symbol: str) -> tuple[str, list[ChatSource], str]:
@@ -440,10 +451,10 @@ def _llm_route(message: str) -> tuple[str, dict[str, Any]] | None:
 
 @router.post("/api/chat", response_model=ChatResponse)
 def chat(body: ChatRequest, user: InvestorUser):
+    start = time.monotonic()
     if not _rate_allowed(user.id):
         return ChatResponse(answer="Bạn đã hỏi quá giới hạn trong một phút. Vui lòng thử lại sau.", sources=[], stub=False)
 
-    start = time.monotonic()
     try:
         routed = _fallback(body.message)
     except Exception:
@@ -498,7 +509,11 @@ def chat(body: ChatRequest, user: InvestorUser):
 
     refused = answer is None
     if refused:
-        answer = "Xin lỗi, câu hỏi ngoài danh sách truy vấn đã chốt hoặc chưa đủ tham số. Tôi có thể tra giá, dòng tiền, tin, cụm, dự báo, khuyến nghị, độ chính xác và VN-Index."
+        answer = (
+            "Xin lỗi, câu hỏi ngoài danh sách truy vấn đã chốt hoặc chưa đủ tham số. "
+            "Tôi có thể tra giá, dòng tiền, tin, cụm, dự báo, khuyến nghị, độ chính xác, tỷ giá USD/VND và VN-Index. "
+            "Lưu ý: đây không phải khuyến nghị đầu tư."
+        )
         sources = []
         query_name = None
 
