@@ -8,7 +8,6 @@ import DataTable from "../../components/DataTable.jsx";
 import PageHeader from "../../components/PageHeader.jsx";
 import Spinner from "../../components/Spinner.jsx";
 import Alert from "../../components/Alert.jsx";
-import Disclaimer from "../../components/Disclaimer.jsx";
 import useApi from "../../components/useApi.js";
 import { getClusterLabel } from "./clusterLabels.js";
 import { api } from "../../api/client.js";
@@ -56,9 +55,9 @@ export default function StockDetailPage() {
         method: "POST",
         body: { entity_type: "STOCK", entity_code: sym },
       });
-      setWatchMsg({ type: "success", text: `Đã thêm ${sym} vào danh sách theo dõi.` });
+      setWatchMsg({ kind: "success", text: `Đã thêm ${sym} vào danh sách theo dõi.` });
     } catch (e) {
-      setWatchMsg({ type: "error", text: e.message ?? "Không thêm được." });
+      setWatchMsg({ kind: "error", text: e.message ?? "Không thêm được." });
     }
   }
 
@@ -68,7 +67,7 @@ export default function StockDetailPage() {
     const is404 = detail.error?.status === 404;
     return (
       <div className="p-8">
-        <Alert type="error">
+        <Alert kind="error">
           {is404 ? `Không tìm thấy mã "${sym}". Vui lòng kiểm tra lại.` : detail.error.message}
         </Alert>
         <button className="mt-4 text-blue-600 underline" onClick={() => navigate("/stocks")}>
@@ -108,7 +107,7 @@ export default function StockDetailPage() {
         </button>
       </div>
       {watchMsg && (
-        <Alert type={watchMsg.type}>{watchMsg.text}</Alert>
+        <Alert kind={watchMsg.kind}>{watchMsg.text}</Alert>
       )}
 
       {/* Thông tin cơ bản */}
@@ -241,7 +240,7 @@ export default function StockDetailPage() {
         {news.data && (
           <ul className="divide-y divide-slate-100">
             {news.data.items.map((item) => (
-              <li key={item.id} className="py-2">
+              <li key={item.url} className="py-2">
                 <a
                   href={item.url}
                   target="_blank"
@@ -252,7 +251,7 @@ export default function StockDetailPage() {
                 </a>
                 <div className="mt-0.5 flex flex-wrap gap-3 text-xs text-slate-400">
                   <span>{item.source}</span>
-                  <span>{item.published_date}</span>
+                  <span>{item.session_date}</span>
                   <span>{sentimentLabel[item.sentiment_label] ?? item.sentiment_label}</span>
                 </div>
               </li>
@@ -260,8 +259,6 @@ export default function StockDetailPage() {
           </ul>
         )}
       </Card>
-
-      <Disclaimer />
     </div>
   );
 }
