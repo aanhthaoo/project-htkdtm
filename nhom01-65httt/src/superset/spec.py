@@ -408,6 +408,17 @@ DASHBOARDS: list[DashboardSpec] = [
         ],
     ),
     DashboardSpec(
+        "flow-sentiment",
+        "Dòng tiền và tâm lý",
+        [
+            "Điểm cảm xúc tin theo ngành và tuần",
+            "Khối ngoại mua/bán ròng theo ngành và tuần",
+            "Tỷ lệ tin tích cực và tiêu cực theo tuần",
+            "Số bài liên quan chứng khoán theo tuần",
+            "Mã được nhắc nhiều nhất 4 tuần",
+        ],
+    ),
+    DashboardSpec(
         "tong-quan-demo",
         "Tổng quan (mẫu, khách xem được)",
         ["[Thử] Mua/bán ròng theo nhóm nhà đầu tư", "[Thử] Lũy kế mua/bán ròng"],
