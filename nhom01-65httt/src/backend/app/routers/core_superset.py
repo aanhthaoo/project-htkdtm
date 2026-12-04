@@ -31,6 +31,11 @@ DASHBOARDS: dict[str, dict] = {
         "min_role": "investor",
         "title": "Nhà đầu tư",
     },
+    "flow-sentiment": {
+        "slug": "flow-sentiment",
+        "min_role": "investor",
+        "title": "Dòng tiền và tâm lý",
+    },
 }
 
 
