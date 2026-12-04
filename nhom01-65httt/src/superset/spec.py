@@ -396,6 +396,18 @@ DASHBOARDS: list[DashboardSpec] = [
         ],
     ),
     DashboardSpec(
+        "investors",
+        "Nhà đầu tư",
+        [
+            "Lũy kế mua/bán ròng theo nhóm nhà đầu tư",
+            "Mua/bán ròng 20 phiên theo nhóm nhà đầu tư",
+            "Mua/bán ròng theo tháng và nhóm nhà đầu tư",
+            "Mua/bán ròng theo sàn và nhóm nhà đầu tư",
+            "Mua/bán ròng theo nhóm vốn hóa và nhóm nhà đầu tư",
+            "Tỷ trọng giao dịch theo nhóm nhà đầu tư",
+        ],
+    ),
+    DashboardSpec(
         "tong-quan-demo",
         "Tổng quan (mẫu, khách xem được)",
         ["[Thử] Mua/bán ròng theo nhóm nhà đầu tư", "[Thử] Lũy kế mua/bán ròng"],
