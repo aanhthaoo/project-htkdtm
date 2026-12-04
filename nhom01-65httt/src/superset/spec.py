@@ -385,6 +385,17 @@ DASHBOARDS: list[DashboardSpec] = [
         ],
     ),
     DashboardSpec(
+        "sector-rotation",
+        "Luân chuyển ngành",
+        [
+            "Khối ngoại mua/bán ròng theo ngành và tuần",
+            "Tỷ lệ ròng trên giao dịch theo ngành và tuần",
+            "Top ngành khối ngoại mua/bán ròng 4 tuần",
+            "Top ngành khối ngoại mua/bán ròng 12 tuần",
+            "Tỷ trọng giao dịch của ngành theo tuần",
+        ],
+    ),
+    DashboardSpec(
         "tong-quan-demo",
         "Tổng quan (mẫu, khách xem được)",
         ["[Thử] Mua/bán ròng theo nhóm nhà đầu tư", "[Thử] Lũy kế mua/bán ròng"],
