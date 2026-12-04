@@ -22,9 +22,9 @@ DASHBOARDS: dict[str, dict] = {
         "title": "Tổng quan thị trường",
     },
     "sector-rotation": {
-        "slug": "luan-chuyen-nganh-demo",
+        "slug": "sector-rotation",
         "min_role": "investor",
-        "title": "Luân chuyển ngành (nhà đầu tư)",
+        "title": "Luân chuyển ngành",
     },
 }
 
