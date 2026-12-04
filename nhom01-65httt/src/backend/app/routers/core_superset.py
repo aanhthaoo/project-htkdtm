@@ -26,6 +26,11 @@ DASHBOARDS: dict[str, dict] = {
         "min_role": "investor",
         "title": "Luân chuyển ngành",
     },
+    "investors": {
+        "slug": "investors",
+        "min_role": "investor",
+        "title": "Nhà đầu tư",
+    },
 }
 
 
