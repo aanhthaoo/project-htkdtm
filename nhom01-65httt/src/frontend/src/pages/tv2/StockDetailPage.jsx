@@ -36,13 +36,16 @@ export default function StockDetailPage() {
   const navigate = useNavigate();
   const sym = symbol?.toUpperCase();
 
-  // --- Chọn khoảng thời gian giá ---
+  // --- Chọn khoảng thời gian giá & chế độ dòng tiền ---
   const [priceWindow, setPriceWindow] = useState(90); // ngày
+  const [flowGranularity, setFlowGranularity] = useState("day"); // "day" | "week"
 
   // --- Gọi API ---
   const detail = useApi(`/api/stocks/${sym}`);
   const prices = useApi(`/api/stocks/${sym}/prices`, { params: { days: priceWindow } });
-  const flow   = useApi(`/api/stocks/${sym}/flow`,   { params: { days: 30 } });
+  const flow   = useApi(`/api/stocks/${sym}/flow`, {
+    params: { days: flowGranularity === "week" ? 180 : 30, granularity: flowGranularity },
+  });
   const news   = useApi("/api/news", { params: { symbol: sym, page_size: 10 } });
 
   // --- Xử lý thêm theo dõi ---
@@ -178,14 +181,36 @@ export default function StockDetailPage() {
 
       {/* Dòng tiền theo nhóm nhà đầu tư */}
       <Card>
-        <h2 className="mb-3 text-base font-semibold text-slate-700">Dòng tiền 30 ngày gần nhất (tỷ đồng)</h2>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-slate-700">
+            {flowGranularity === "week"
+              ? "Dòng tiền theo tuần (tỷ đồng)"
+              : "Dòng tiền 30 ngày gần nhất (tỷ đồng)"}
+          </h2>
+          <div className="flex gap-2">
+            {[
+              { key: "day", label: "Theo ngày" },
+              { key: "week", label: "Theo tuần" },
+            ].map((opt) => (
+              <button
+                key={opt.key}
+                onClick={() => setFlowGranularity(opt.key)}
+                className={`rounded px-3 py-1 text-xs ${
+                  flowGranularity === opt.key ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
         {flow.loading && <Spinner />}
         {flow.data && (
           <DataTable
             rowKey="date"
             rows={flowRows}
             columns={[
-              { key: "date", label: "Ngày" },
+              { key: "date", label: flowGranularity === "week" ? "Tuần (bắt đầu)" : "Ngày" },
               {
                 key: "foreign_net_bn", label: "Khối ngoại",
                 render: (row) => <span className={flowColor(row.foreign_net_bn)}>{fmtBn(row.foreign_net_bn)}</span>,

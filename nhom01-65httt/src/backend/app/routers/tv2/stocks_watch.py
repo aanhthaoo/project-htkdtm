@@ -146,6 +146,7 @@ class FlowPoint(BaseModel):
 
 class FlowSeries(BaseModel):
     symbol: str
+    granularity: Literal["day", "week"] = "day"
     items: list[FlowPoint]
 
 
@@ -157,6 +158,7 @@ def stock_flow(
     date_to: Annotated[date | None, Query(alias="to")] = None,
     investor_type: Literal["FOREIGN", "PROP", "OTHER_DOMESTIC"] | None = None,
     days: Annotated[int, Query(ge=1, le=1000)] = 90,
+    granularity: Literal["day", "week"] = "day",
 ):
     sym = symbol.upper()
     with get_engine().connect() as conn:
@@ -165,16 +167,26 @@ def stock_flow(
         ).first():
             raise ApiError(404, "not_found", f"Không có mã {sym}")
         d1, d2 = default_range(conn, date_from, date_to, days=days)
-        rows = conn.execute(
-            text(
+        if granularity == "week":
+            sql = (
+                "SELECT week_start_date AS date, investor_type, "
+                "sum(buy_value_bn) AS buy_bn, sum(sell_value_bn) AS sell_bn, sum(net_value_bn) AS net_bn "
+                "FROM dw.ds_stock_flow_daily "
+                "WHERE symbol = :s AND trade_date BETWEEN :d1 AND :d2 "
+                "AND (CAST(:it AS text) IS NULL OR investor_type = :it) "
+                "GROUP BY week_start_date, investor_type "
+                "ORDER BY week_start_date, investor_type"
+            )
+        else:
+            sql = (
                 "SELECT trade_date AS date, investor_type, buy_value_bn AS buy_bn, sell_value_bn AS sell_bn, "
                 "net_value_bn AS net_bn FROM dw.ds_stock_flow_daily "
-                "WHERE symbol = :s AND trade_date BETWEEN :d1 AND :d2 AND (CAST(:it AS text) IS NULL OR investor_type = :it) "
+                "WHERE symbol = :s AND trade_date BETWEEN :d1 AND :d2 "
+                "AND (CAST(:it AS text) IS NULL OR investor_type = :it) "
                 "ORDER BY trade_date, investor_type"
-            ),
-            {"s": sym, "d1": d1, "d2": d2, "it": investor_type},
-        ).all()
-    return FlowSeries(symbol=sym, items=[FlowPoint(**r._mapping) for r in rows])
+            )
+        rows = conn.execute(text(sql), {"s": sym, "d1": d1, "d2": d2, "it": investor_type}).all()
+    return FlowSeries(symbol=sym, granularity=granularity, items=[FlowPoint(**r._mapping) for r in rows])
 
 
 # ---------------- Danh sách theo dõi ----------------
