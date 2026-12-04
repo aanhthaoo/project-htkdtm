@@ -147,8 +147,8 @@ def change_password(
             row["password_hash"],
         ):
             raise ApiError(
-                400,
-                "invalid_password",
+                401,
+                "invalid_credentials",
                 "Mật khẩu hiện tại không chính xác",
             )
 
