@@ -5,8 +5,8 @@ from __future__ import annotations
 import os
 import re
 import time
-from datetime import date, datetime, timedelta
-from typing import Any, Callable
+from datetime import date
+from typing import Any
 
 import httpx
 from fastapi import APIRouter
@@ -151,24 +151,75 @@ def _accuracy() -> tuple[str, list[ChatSource], str]:
     return f"Độ chính xác chiều dòng tiền tổng thể là {acc:.1%}; kết quả vẫn cần so với mô hình cơ sở và không chứng minh lợi suất vượt trội.", [ChatSource(title="dw.fact_prediction")], "accuracy"
 
 
+def _recommendation() -> tuple[str, list[ChatSource], str]:
+    with get_engine().connect() as conn:
+        rows = conn.execute(text("""
+            WITH latest_model AS (
+                SELECT model_key FROM dw.dim_model
+                WHERE task = 'recommendation'
+                ORDER BY trained_at DESC LIMIT 1
+            ),
+            latest_week AS (
+                SELECT max(r.week_start_date_key) AS k
+                FROM dw.fact_recommendation r
+                JOIN latest_model m ON m.model_key = r.model_key
+            )
+            SELECT r.week_start_date_key AS k, s.icb_l2_name_vi, r.action, r.confidence, r.reason
+            FROM dw.fact_recommendation r
+            JOIN latest_model m ON m.model_key = r.model_key
+            JOIN latest_week w ON w.k = r.week_start_date_key
+            JOIN dw.dim_sector s USING (sector_key)
+            ORDER BY r.score DESC, s.icb_l2_code
+            LIMIT 5
+        """)).all()
+    if not rows:
+        return "Chưa có khuyến nghị ngành mới nhất.", [], "recommendation"
+    action_vi = {
+        "increase": "tăng tỷ trọng",
+        "decrease": "giảm tỷ trọng",
+        "hold": "giữ tỷ trọng",
+    }
+    k = int(rows[0].k)
+    week_str = date(k // 10000, k // 100 % 100, k % 100).isoformat()
+    parts = [
+        f"{r.icb_l2_name_vi}: {action_vi.get(r.action, r.action)} (mức {r.confidence}, {r.reason})"
+        for r in rows
+    ]
+    answer = f"Khuyến nghị tuần {week_str} (top ngành theo điểm quy tắc): " + "; ".join(parts)
+    return answer, [ChatSource(title="dw.fact_recommendation; dw.dim_sector")], "recommendation"
+
+
 def _news(symbol: str | None) -> tuple[str, list[ChatSource], str]:
     params: dict[str, Any] = {"n": 5}
     if symbol:
         params["symbol"] = symbol
         sql = """
-            SELECT title, source, published_date, url
-            FROM dw.dim_article
-            WHERE article_id IN (SELECT article_id FROM dw.fact_news_stock WHERE symbol=:symbol)
-            ORDER BY published_date DESC LIMIT :n
+            SELECT a.title, a.publisher, a.session_date, a.url
+            FROM dw.dim_article a
+            WHERE a.is_market_related AND NOT a.is_duplicate AND a.session_date IS NOT NULL
+              AND EXISTS (
+                  SELECT 1 FROM dw.bridge_article_entity b
+                  JOIN dw.dim_stock d USING (stock_key)
+                  WHERE b.article_key = a.article_key AND b.entity_type = 'STOCK' AND d.symbol = :symbol
+              )
+            ORDER BY a.session_date DESC, a.published_at DESC NULLS LAST, a.article_key
+            LIMIT :n
         """
     else:
-        sql = "SELECT title, source, published_date, url FROM dw.dim_article ORDER BY published_date DESC LIMIT :n"
+        sql = """
+            SELECT a.title, a.publisher, a.session_date, a.url
+            FROM dw.dim_article a
+            WHERE a.is_market_related AND NOT a.is_duplicate AND a.session_date IS NOT NULL
+            ORDER BY a.session_date DESC, a.published_at DESC NULLS LAST, a.article_key
+            LIMIT :n
+        """
     with get_engine().connect() as conn:
         rows = conn.execute(text(sql), params).all()
     if not rows:
         return "Chưa có tin tức phù hợp.", [], "news"
-    titles = "; ".join(str(r.title) for r in rows)
-    return "Tin mới nhất: " + titles, [ChatSource(title="dw.dim_article")], "news"
+    titles = "; ".join(f"{r.title} ({r.publisher}, {r.session_date})" for r in rows)
+    sources = [ChatSource(title=f"{r.title} ({r.publisher})", url=r.url) for r in rows]
+    return "Tin mới nhất: " + titles, sources, "news"
 
 
 def _cluster(symbol: str) -> tuple[str, list[ChatSource], str]:
@@ -256,7 +307,11 @@ def chat(body: ChatRequest, user: InvestorUser):
     if not _rate_allowed(user.id):
         return ChatResponse(answer="Bạn đã hỏi quá giới hạn trong một phút. Vui lòng thử lại sau.", sources=[], stub=False)
 
-    routed = _fallback(body.message)
+    start = time.monotonic()
+    try:
+        routed = _fallback(body.message)
+    except Exception:
+        routed = None
     query_name = routed[2] if routed else None
     answer = None
     sources: list[ChatSource] = []
@@ -273,14 +328,22 @@ def chat(body: ChatRequest, user: InvestorUser):
                     answer, sources, query_name = _stock_price(symbol)
                 elif query_name == "stock_flow" and symbol:
                     answer, sources, query_name = _stock_flow(symbol)
-                elif query_name == "top_net": answer, sources, query_name = _top_net()
-                elif query_name == "sector_flow": answer, sources, query_name = _sector_flow(body.message)
-                elif query_name == "prediction": answer, sources, query_name = _prediction()
-                elif query_name == "accuracy": answer, sources, query_name = _accuracy()
-                elif query_name == "news": answer, sources, query_name = _news(symbol or None)
+                elif query_name == "top_net":
+                    answer, sources, query_name = _top_net()
+                elif query_name == "sector_flow":
+                    answer, sources, query_name = _sector_flow(body.message)
+                elif query_name == "prediction":
+                    answer, sources, query_name = _prediction()
+                elif query_name == "recommendation":
+                    answer, sources, query_name = _recommendation()
+                elif query_name == "accuracy":
+                    answer, sources, query_name = _accuracy()
+                elif query_name == "news":
+                    answer, sources, query_name = _news(symbol or None)
                 elif query_name == "cluster" and symbol:
                     answer, sources, query_name = _cluster(symbol)
-                elif query_name == "market": answer, sources, query_name = _market()
+                elif query_name == "market":
+                    answer, sources, query_name = _market()
                 elif query_name == "term":
                     answer = next((v for k, v in TERMS.items() if k in body.message.lower()), "Thuật ngữ không thuộc từ điển cố định.")
                     sources = [ChatSource(title="Từ điển thuật ngữ hệ thống")]
@@ -293,7 +356,6 @@ def chat(body: ChatRequest, user: InvestorUser):
         sources = []
         query_name = None
 
-    start = time.monotonic()
     with get_engine().begin() as conn:
         conn.execute(text("""
             INSERT INTO app.chat_log(user_id, question, query_name, response_ms, refused)
