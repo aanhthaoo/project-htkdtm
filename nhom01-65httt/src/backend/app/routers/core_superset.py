@@ -17,9 +17,9 @@ router = APIRouter(prefix="/api/superset", tags=["Superset"])
 
 DASHBOARDS: dict[str, dict] = {
     "overview": {
-        "slug": "tong-quan-demo",
+        "slug": "overview",
         "min_role": "guest",
-        "title": "Tổng quan (khách xem được)",
+        "title": "Tổng quan thị trường",
     },
     "sector-rotation": {
         "slug": "luan-chuyen-nganh-demo",
