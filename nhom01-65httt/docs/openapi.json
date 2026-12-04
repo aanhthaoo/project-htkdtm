@@ -371,7 +371,6 @@
           },
           "stub": {
             "default": false,
-            "description": "true nếu đây là dữ liệu mẫu, không phải dữ liệu thật",
             "title": "Stub",
             "type": "boolean"
           }
@@ -919,6 +918,15 @@
       },
       "FlowSeries": {
         "properties": {
+          "granularity": {
+            "default": "day",
+            "enum": [
+              "day",
+              "week"
+            ],
+            "title": "Granularity",
+            "type": "string"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/FlowPoint"
@@ -3146,6 +3154,35 @@
       }
     },
     "/api/alerts/subscriptions": {
+      "get": {
+        "description": "Danh sách đăng ký cảnh báo của người dùng hiện tại (TV4 dùng cho trang Tài khoản).",
+        "operationId": "list_alert_subscriptions_api_alerts_subscriptions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AlertSubscription"
+                  },
+                  "title": "Response List Alert Subscriptions Api Alerts Subscriptions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Alert Subscriptions",
+        "tags": [
+          "TV2: Mã, theo dõi, cảnh báo, chatbot"
+        ]
+      },
       "post": {
         "operationId": "subscribe_alert_api_alerts_subscriptions_post",
         "requestBody": {
@@ -3342,7 +3379,6 @@
     },
     "/api/chat": {
       "post": {
-        "description": "STUB: chatbot LLM + RAG do TV2 hoàn thiện; schema đã chốt.",
         "operationId": "chat_api_chat_post",
         "requestBody": {
           "content": {
@@ -3383,7 +3419,7 @@
         ],
         "summary": "Chat",
         "tags": [
-          "TV2: Mã, theo dõi, cảnh báo, chatbot"
+          "TV2: Chatbot"
         ]
       }
     },
@@ -4526,6 +4562,32 @@
               ],
               "title": "Investor Type"
             }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 90,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "granularity",
+            "required": false,
+            "schema": {
+              "default": "day",
+              "enum": [
+                "day",
+                "week"
+              ],
+              "title": "Granularity",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4607,6 +4669,18 @@
                 }
               ],
               "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 90,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
             }
           }
         ],

@@ -4,6 +4,7 @@ import { ROLE_LABEL } from "../auth/roles.js";
 import { NAV_ITEMS } from "../routes.jsx";
 import Button from "./Button.jsx";
 import Disclaimer from "./Disclaimer.jsx";
+import ChatWidget from "./ChatWidget.jsx";
 
 export default function Layout() {
   const { user, logout, can } = useAuth();
@@ -59,6 +60,7 @@ export default function Layout() {
         <Outlet />
       </main>
       <Disclaimer />
+      <ChatWidget />
     </div>
   );
 }
