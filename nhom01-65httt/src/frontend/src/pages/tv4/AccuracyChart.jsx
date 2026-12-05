@@ -51,7 +51,7 @@ export default function AccuracyChart() {
   }
 
   return (
-    <Card title="So sánh độ chính xác AI và Baseline">
+    <Card title="So sánh độ chính xác mô hình và mô hình cơ sở">
       {/* Bộ lọc */}
       <div className="mb-4 flex items-center gap-3">
         <label htmlFor="accuracy-weeks">
@@ -93,7 +93,7 @@ export default function AccuracyChart() {
           <div className="mb-6 grid gap-4 sm:grid-cols-3">
             <div className="rounded-xl border bg-blue-50 p-4">
               <p className="text-sm text-slate-600">
-                Độ chính xác AI
+                Độ chính xác mô hình
               </p>
 
               <p className="mt-2 text-3xl font-bold text-blue-600">
@@ -103,7 +103,7 @@ export default function AccuracyChart() {
 
             <div className="rounded-xl border bg-amber-50 p-4">
               <p className="text-sm text-slate-600">
-                Độ chính xác Baseline
+                Độ chính xác mô hình cơ sở
               </p>
 
               <p className="mt-2 text-3xl font-bold text-amber-600">
@@ -143,7 +143,7 @@ export default function AccuracyChart() {
                 viewBox={`0 0 ${width} ${height}`}
                 className="w-full min-w-[600px]"
                 role="img"
-                aria-label="Biểu đồ độ chính xác AI và Baseline"
+                aria-label="Biểu đồ độ chính xác mô hình và mô hình cơ sở"
               >
                 {/* Trục tung */}
                 {[0, 0.25, 0.5, 0.75, 1].map((value) => (
@@ -167,7 +167,7 @@ export default function AccuracyChart() {
                   </g>
                 ))}
 
-                {/* Đường AI */}
+                {/* Đường mô hình */}
                 <polyline
                   points={createLine("accuracy")}
                   fill="none"
@@ -175,7 +175,7 @@ export default function AccuracyChart() {
                   strokeWidth="3"
                 />
 
-                {/* Đường Baseline */}
+                {/* Đường mô hình cơ sở */}
                 <polyline
                   points={createLine("baseline_accuracy")}
                   fill="none"
@@ -196,7 +196,7 @@ export default function AccuracyChart() {
                       >
                         <title>
                           {point.week_start_date}
-                          {" | AI: "}
+                          {" | Mô hình: "}
                           {percent(point.accuracy)}
                           {" | Số ngành: "}
                           {point.n_sectors}
@@ -213,7 +213,7 @@ export default function AccuracyChart() {
                       >
                         <title>
                           {point.week_start_date}
-                          {" | Baseline: "}
+                          {" | Mô hình cơ sở: "}
                           {percent(point.baseline_accuracy)}
                         </title>
                       </circle>
@@ -242,11 +242,11 @@ export default function AccuracyChart() {
 
               <div className="flex justify-center gap-8 text-sm">
                 <span className="font-medium text-blue-600">
-                  ● Mô hình AI
+                  ● Mô hình 
                 </span>
 
                 <span className="font-medium text-amber-600">
-                  ● Baseline
+                  ● Mô hình cơ sở
                 </span>
               </div>
             </div>
@@ -262,8 +262,8 @@ export default function AccuracyChart() {
               <thead className="bg-slate-100">
                 <tr>
                   <th className="border p-3">Tuần</th>
-                  <th className="border p-3">Accuracy AI</th>
-                  <th className="border p-3">Baseline</th>
+                  <th className="border p-3">Độ chính xác mô hình</th>
+                  <th className="border p-3">Độ chính xác mô hình cơ sở</th>
                   <th className="border p-3">Chênh lệch</th>
                   <th className="border p-3">Số ngành</th>
                 </tr>

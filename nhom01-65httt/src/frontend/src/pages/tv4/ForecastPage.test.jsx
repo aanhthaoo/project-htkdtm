@@ -117,7 +117,7 @@ describe("Trang du bao TV4", () => {
     const { container } = renderForecast();
 
     expect(
-      screen.getAllByText(/Baseline|mô hình cơ sở/i).length
+      screen.getAllByText(/mô hình cơ sở/i).length
     ).toBeGreaterThan(0);
 
     const baselineLine = container.querySelector(
