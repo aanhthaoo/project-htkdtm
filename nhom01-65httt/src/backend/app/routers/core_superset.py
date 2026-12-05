@@ -17,14 +17,29 @@ router = APIRouter(prefix="/api/superset", tags=["Superset"])
 
 DASHBOARDS: dict[str, dict] = {
     "overview": {
-        "slug": "tong-quan-demo",
+        "slug": "overview",
         "min_role": "guest",
-        "title": "Tổng quan (khách xem được)",
+        "title": "Tổng quan thị trường",
     },
     "sector-rotation": {
-        "slug": "luan-chuyen-nganh-demo",
+        "slug": "sector-rotation",
         "min_role": "investor",
-        "title": "Luân chuyển ngành (nhà đầu tư)",
+        "title": "Luân chuyển ngành",
+    },
+    "investors": {
+        "slug": "investors",
+        "min_role": "investor",
+        "title": "Nhà đầu tư",
+    },
+    "flow-sentiment": {
+        "slug": "flow-sentiment",
+        "min_role": "investor",
+        "title": "Dòng tiền và tâm lý",
+    },
+    "forecast": {
+        "slug": "forecast",
+        "min_role": "investor",
+        "title": "Dự báo và khuyến nghị",
     },
 }
 
