@@ -320,15 +320,25 @@ export default function AccuracyChart() {
             <strong>Giải thích:</strong>
 
             <p className="mt-2">
-              Baseline sử dụng giả định chiều dòng tiền
-              tuần sau giống tuần này.
+              Accuracy đo tỷ lệ dự báo đúng chiều dòng tiền.
+              Chênh lệch trên biểu đồ phản ánh kết quả 
+              trong khoảng thời gian đang xem.
             </p>
 
             <p className="mt-2">
-              Accuracy đo tỷ lệ dự báo đúng chiều dòng tiền.
-              Chênh lệch dương cho thấy AI đạt độ chính xác
-              cao hơn Baseline trong phạm vi đang xem,
-              nhưng không tự chứng minh ý nghĩa thống kê.
+              Theo kết quả đánh giá ngoài mẫu, dự báo chiều
+              dòng tiền đạt độ chính xác 63,4% so với 62,6%
+              của mô hình cơ sở, nhưng chưa vượt trội
+              có ý nghĩa thống kê.
+            </p>
+
+            <p className="mt-2">
+              Tuy nhiên, dự báo giá trị dòng tiền ròng
+              tốt hơn rõ rệt so với mô hình cơ sở.
+            </p>
+
+            <p className="mt-2 text-xs text-slate-500">
+              Nguồn: docs/ml_ket_qua.md, mục 2.
             </p>
 
             <p className="mt-2 text-xs text-slate-500">
