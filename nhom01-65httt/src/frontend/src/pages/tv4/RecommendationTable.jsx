@@ -232,10 +232,19 @@ export default function RecommendationTable({ week = "" }) {
                 {
                   key: "signal",
                   label: "Tín hiệu",
-                  render: (row) =>
-                    !row.signal || row.signal === "none"
+                  render: (row) => {
+                    if (row.signal === "mismatch") {
+                      return (
+                        <span className="inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+                          ⚠ Lệch pha
+                        </span>
+                      );
+                    }
+
+                    return !row.signal || row.signal === "none"
                       ? "Không có"
-                      : row.signal,
+                      : row.signal;
+                  },
                 },
                 {
                   key: "signals",
@@ -270,27 +279,67 @@ export default function RecommendationTable({ week = "" }) {
 
           <div className="mt-5 rounded-lg bg-slate-50 p-4 text-sm">
             <h3 className="font-semibold">
-              Hướng dẫn đọc khuyến nghị
+             Hướng dẫn đọc khuyến nghị
             </h3>
 
             <p className="mt-2">
-              Tăng tỷ trọng: mô hình quy tắc ghi nhận
-              tín hiệu tích cực đối với ngành.
+              Điểm khuyến nghị được tổng hợp từ dự báo chiều
+              dòng tiền, tín hiệu đảo chiều và cảm xúc ngành.
+            </p>
+
+            <p className="mt-2">
+              <strong>Tăng tỷ trọng:</strong> Điểm từ 0,5 trở lên.
             </p>
 
             <p className="mt-1">
-              Giảm tỷ trọng: mô hình quy tắc ghi nhận
-              tín hiệu tiêu cực đối với ngành.
+              <strong>Giảm tỷ trọng:</strong> Điểm từ -0,5 trở xuống.
             </p>
 
             <p className="mt-1">
-              Giữ tỷ trọng: tín hiệu chưa đủ rõ ràng
-              để thay đổi tỷ trọng.
+              <strong>Giữ tỷ trọng:</strong> Điểm nằm giữa
+              -0,5 và 0,5.
+            </p>
+
+            <p className="mt-2">
+              Các ngưỡng được xác định trước và không
+              tinh chỉnh theo kết quả backtest.
+            </p>
+
+            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800">
+              <strong>⚠ Cảnh báo lệch pha (mismatch):</strong>
+
+              <p className="mt-1">
+                Cảm xúc ngành và dòng tiền có tín hiệu trái chiều.
+                Khi đó, tổng điểm khuyến nghị được nhân với 0,5
+                để giảm mức độ mạnh của tín hiệu.
+              </p>
+            </div>
+
+            <p className="mt-3">
+              Khuyến nghị có khả năng phân biệt chiều dòng tiền
+              khối ngoại tuần sau, nhưng không mang lại lợi suất
+              vượt trội so với chiến lược mua đều 19 ngành
+              sau khi tính phí giao dịch.
+            </p>
+
+            <p className="mt-2">
+              Backtest ngoài mẫu trong 147 tuần giai đoạn
+              2024–2026 cho thấy danh mục lệch đạt -3,1%
+              sau phí, trong khi mua đều 19 ngành đạt +6,8%.
+            </p>
+
+            <p className="mt-2 font-medium">
+              Khuyến nghị là công cụ theo dõi dòng tiền,
+              không phải tín hiệu sinh lời.
             </p>
 
             <p className="mt-3 text-xs text-slate-500">
               Độ chắc chắn của quy tắc không đồng nghĩa
               với xác suất sinh lời trong tương lai.
+            </p>
+
+            <p className="mt-2 text-xs text-slate-500">
+              Nguồn: docs/ml_ket_qua.md, mục 5.
             </p>
           </div>
 
