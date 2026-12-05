@@ -8,6 +8,7 @@ import Spinner from "../../components/Spinner.jsx";
 import useApi from "../../components/useApi.js";
 import AccuracyChart from "./AccuracyChart.jsx";
 import RecommendationTable from "./RecommendationTable.jsx";
+import Disclaimer from "../../components/Disclaimer.jsx";
 
 const formatPercent = (value) =>
   value == null ? "—" : `${(value * 100).toFixed(2)}%`;
@@ -19,6 +20,24 @@ const formatNumber = (value) =>
         maximumFractionDigits: 2,
       });
 
+function getNextMonday(value) {
+  if (!value) return null;
+
+  const date = new Date(
+    `${String(value).slice(0, 10)}T00:00:00Z`
+  );
+
+  if (Number.isNaN(date.getTime())) return null;
+
+  const day = date.getUTCDay();
+  const daysUntilMonday = ((8 - day) % 7) || 7;
+
+  date.setUTCDate(
+    date.getUTCDate() + daysUntilMonday
+  );
+
+  return date.toISOString().slice(0, 10);
+}
 function FlowLabel({ value }) {
   if (value === "INFLOW") {
     return (
@@ -52,8 +71,31 @@ export default function ForecastPage() {
 
   const f = forecast.data;
 
+  const market = useApi("/api/market/overview");
+
+  const latestTradeDate = market.data?.date;
+
+  const nextForecastWeek = getNextMonday(latestTradeDate);
+
   const rows = [...(f?.items || [])].sort(
     (a, b) => a.rank - b.rank
+  );
+
+  const isLiveForecast =
+    Boolean(nextForecastWeek) &&
+    !market.loading &&
+    !market.error &&
+    !f?.stub &&
+    !f?.evaluated &&
+    rows.length > 0 &&
+    f?.target_week_start === nextForecastWeek;
+
+const isHistoricalForecast =
+  Boolean(f?.evaluated) ||
+  (
+    Boolean(nextForecastWeek) &&
+    Boolean(f?.target_week_start) &&
+    f.target_week_start < nextForecastWeek
   );
 
   const inflow = rows.filter(
@@ -196,11 +238,46 @@ export default function ForecastPage() {
             </div>
           </Card>
 
-          {f.evaluated && (
+          {market.loading ? (
+            <Alert kind="info">
+              Đang kiểm tra trạng thái dự báo trực tiếp.
+            </Alert>
+          ) : market.error || !nextForecastWeek ? (
+            <Alert kind="warning" title="Chưa xác định được trạng thái">
+              Không thể xác định ngày giao dịch mới nhất
+              để kiểm tra dự báo trực tiếp.
+            </Alert>
+          ) : isLiveForecast ? (
+            <Alert kind="info" title="Dự báo trực tiếp">
+              Đây là dự báo cho tuần tiếp theo của
+              dữ liệu thị trường mới nhất.
+            </Alert>
+          ) : (
+            <Alert kind="warning" title="Chưa có dự báo trực tiếp">
+              <p>
+                Kết quả đang xem không phải dự báo trực tiếp
+                cho tuần tiếp theo của dữ liệu thị trường.
+              </p>
+
+              <p className="mt-2">
+                Ngày giao dịch mới nhất: {latestTradeDate}
+              </p>
+
+              <p>
+                Tuần dự báo trực tiếp cần có: {nextForecastWeek}
+              </p>
+
+              <p>
+                Tuần dự báo đang xem: {f.target_week_start || "—"}
+              </p>
+            </Alert>
+          )}
+
+          {isHistoricalForecast && !f.stub && rows.length > 0 && (
             <Alert kind="info" title="Dự báo lịch sử">
-              Kết quả dự báo ngoài mẫu (walk-forward)
-              đã có dữ liệu thực tế để đối chiếu.
-              Đây không phải dự báo mới cho tuần tới.
+              {f.evaluated
+                ? "Kết quả dự báo ngoài mẫu đã có dữ liệu thực tế để đối chiếu."
+                : "Đây là kết quả dự báo của tuần trước tuần mục tiêu trực tiếp."}
             </Alert>
           )}
 
@@ -325,6 +402,7 @@ export default function ForecastPage() {
       )}
       <AccuracyChart />
       <RecommendationTable week={selectedWeek} />
+      <Disclaimer />
     </div>
   );
 }
