@@ -35,10 +35,52 @@ Phạm vi vĩ mô yêu cầu từ tháng 09/2020 đến tháng gần nhất có 
 
 ## 5. Kiểm thử dữ liệu
 
+- Ngày thực hiện: 05/12/2026.
 - Kiểm tra bộ CSV mẫu: 13/13 test thành công.
 - Kiểm thử Unit Test toàn hệ thống: 160/160 test thành công.
-- Kiểm tra dry-run dữ liệu bổ sung: chờ kết quả thực thi.
-- Kiểm tra dbt: chờ kết quả thực thi.
+
+### 5.1. Kiểm tra CSV bằng dry-run
+
+| Tệp dữ liệu | Số dòng hợp lệ | Kết quả |
+|---|:---:|:---:|
+| `macro_monthly.csv` | 26 | PASS |
+| `individual_investors_weekly.csv` | 3 | PASS |
+| `etf_flows_monthly.csv` | 9 | PASS |
+| **Tổng cộng** | **38** | **PASS** |
+
+Toàn bộ 38 dòng dữ liệu vượt qua bước kiểm tra dry-run của bộ nạp CSV.
+
+### 5.2. Kiểm thử dbt
+
+Lệnh thực hiện:
+```bash
+python dbt_dw/run.py test --select "fact_macro_indicator fact_individual_flow_weekly fact_etf_flow_monthly manual_macro_published_after_period"
+```
+
+| STT | Nội dung kiểm thử | Kết quả |
+|:---:|---|:---:|
+| 1 | Ngày công bố dữ liệu vĩ mô sau kỳ dữ liệu | PASS |
+| 2 | Khóa ngày của dữ liệu ETF không rỗng | PASS |
+| 3 | Khóa tuần của dữ liệu nhà đầu tư cá nhân không rỗng | PASS |
+| 4 | Khóa chỉ tiêu vĩ mô không rỗng | PASS |
+| 5 | Giá trị chỉ tiêu vĩ mô không rỗng | PASS |
+| 6 | Quan hệ giữa dữ liệu ETF và dim_time | PASS |
+| 7 | Quan hệ giữa dữ liệu cá nhân và dim_time | PASS |
+| 8 | Quan hệ giữa dữ liệu vĩ mô và dim_indicator | PASS |
+| 9 | Tính duy nhất của tổ hợp tháng và tên ETF | PASS |
+| 10 | Tính duy nhất của tổ hợp chỉ tiêu và ngày | PASS |
+| 11 | Tính duy nhất của khóa tuần dữ liệu cá nhân | PASS |
+
+**Kết quả thực thi:**
+- PASS = 11
+- WARN = 0
+- ERROR = 0
+- SKIP = 0
+- TOTAL = 11
+- Thời gian thực thi các data test: 0,64 giây.
+- Tỷ lệ kiểm thử thành công: 100%.
+
+**Kết luận:** Các bộ dữ liệu đáp ứng toàn bộ 11 điều kiện kiểm thử dbt được lựa chọn, bao gồm tính duy nhất, tính toàn vẹn tham chiếu, giá trị không rỗng và điều kiện ngày công bố dữ liệu vĩ mô.
 
 ## 6. Kiểm tra khớp với kho dữ liệu
 
@@ -72,11 +114,57 @@ Kết quả xác nhận tính hợp lý về giới hạn giá trị, không tha
 
 ## 7. Kết quả nạp dữ liệu
 
-| Bộ dữ liệu | Số dòng đã nạp | Trạng thái |
-|---|---|---|
-| Vĩ mô | Chưa xác nhận | Chờ kiểm tra |
-| Nhà đầu tư cá nhân | Chưa xác nhận | Chờ kiểm tra |
-| ETF | Chưa xác nhận | Chờ kiểm tra |
+### 7.1. Nạp dữ liệu vào RAW
+Dữ liệu được nạp trực tiếp từ các tệp CSV thông qua ingestion CLI.
+
+| Bảng RAW | Số dòng được báo cáo đã nạp | Trạng thái |
+|---|:---:|:---:|
+| `raw.manual_macro_monthly` | 26 | Thành công |
+| `raw.manual_individual_weekly` | 3 | Thành công |
+| `raw.manual_etf_monthly` | 9 | Thành công |
+| **Tổng cộng** | **38** | **Thành công** |
+
+### 7.2. Chuyển đổi dữ liệu bằng dbt
+Lệnh thực hiện:
+```bash
+python dbt_dw/run.py run --select "stg_macro_manual+ stg_individual_weekly+ stg_etf_monthly+"
+```
+
+| Model | Loại model | Kết quả |
+|---|:---:|:---:|
+| `stg.stg_macro_manual` | Table | SELECT 26 |
+| `stg.stg_individual_weekly` | Table | SELECT 3 |
+| `stg.stg_etf_monthly` | Table | SELECT 9 |
+| `dw.fact_macro_indicator` | Incremental | INSERT 0 75 |
+| `dw.fact_individual_flow_weekly` | View | CREATE VIEW |
+| `dw.fact_etf_flow_monthly` | View | CREATE VIEW |
+| `dw.ds_macro_daily` | View | CREATE VIEW |
+
+**Kết quả thực thi:**
+- PASS = 7
+- WARN = 0
+- ERROR = 0
+- SKIP = 0
+- TOTAL = 7
+- Thời gian thực thi: 4,88 giây.
+- Tỷ lệ thành công: 100%.
+
+### 7.3. Kiểm tra số lượng bản ghi trong DW
+Kết quả truy vấn `COUNT(*)` trực tiếp trên PostgreSQL, database `bi_dw`:
+
+| Bảng DW | Tổng số bản ghi |
+|---|:---:|
+| `dw.fact_macro_indicator` | 11,053 |
+| `dw.fact_individual_flow_weekly` | 3 |
+| `dw.fact_etf_flow_monthly` | 9 |
+| **Tổng cộng** | **11,065** |
+
+*Ghi chú:* Số lượng bản ghi trong `fact_macro_indicator` bao gồm dữ liệu vĩ mô hiện có trong kho, không chỉ riêng 26 dòng nhập liệu thủ công.
+
+### 7.4. Kết luận
+- Đã thực hiện thành công quy trình nạp 38 dòng dữ liệu thủ công vào RAW, chuyển đổi qua Staging và cập nhật Data Warehouse.
+- Toàn bộ 7 model dbt được lựa chọn thực thi thành công và 11/11 data test đạt yêu cầu, không phát sinh lỗi hoặc cảnh báo.
+- Dữ liệu đã được đưa vào DW để phục vụ các chức năng phân tích và dự báo của hệ thống.
 
 ## 8. Hạn chế
 
