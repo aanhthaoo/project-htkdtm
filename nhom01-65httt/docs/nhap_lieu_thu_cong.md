@@ -42,9 +42,33 @@ Phạm vi vĩ mô yêu cầu từ tháng 09/2020 đến tháng gần nhất có 
 
 ## 6. Kiểm tra khớp với kho dữ liệu
 
-Giá trị mua và bán của nhà đầu tư cá nhân từng tuần phải được đối chiếu với tổng giá trị giao dịch của thị trường trong cùng tuần.
+### Phương pháp đối chiếu
+- Sử dụng bảng `dw.mv_market_daily_kpi` để tổng hợp giá trị giao dịch cổ phiếu theo tuần.
+- Sử dụng bảng `dw.fact_individual_flow_weekly` để lấy giá trị mua và bán của nhà đầu tư cá nhân.
+- Đối chiếu theo trường `week_start_date`.
+- Điều kiện kiểm tra: giá trị mua và giá trị bán không âm và không vượt tổng giá trị giao dịch thị trường trong cùng tuần.
 
-Kết quả đối chiếu: chờ thực thi truy vấn.
+### Kết quả thực hiện
+- Ngày kiểm tra: 05/12/2026.
+- Đơn vị: tỷ đồng.
+
+| Tuần bắt đầu | Giá trị mua | Giá trị bán | Tổng giá trị thị trường | Kết quả |
+| :--- | :---: | :---: | :---: | :---: |
+| 2025-06-30 | 43,104.05 | 46,271.68 | 121,372.37 | PASS |
+| 2025-07-07 | 57,284.60 | 62,095.20 | 163,442.33 | PASS |
+| 2025-07-21 | 85,691.60 | 85,139.60 | 191,599.57 | PASS |
+
+### Tổng hợp
+- Tổng số tuần kiểm tra: 3.
+- Số tuần đạt: 3.
+- Số tuần không đạt: 0.
+- Số tuần thiếu dữ liệu đối chiếu: 0.
+- Tỷ lệ đạt: 100%.
+
+### Kết luận
+Toàn bộ 3 bản ghi được kiểm tra đều thỏa mãn điều kiện giới hạn giá trị giao dịch. Không phát hiện trường hợp giá trị mua hoặc bán của nhà đầu tư cá nhân vượt tổng giá trị giao dịch cổ phiếu trong cùng tuần.
+
+Kết quả xác nhận tính hợp lý về giới hạn giá trị, không thay thế việc xác minh nguồn và phạm vi dữ liệu gốc.
 
 ## 7. Kết quả nạp dữ liệu
 
