@@ -1,0 +1,324 @@
+{
+  "id": "alert-triggers-after-close",
+  "name": "Cảnh báo - Lấy điều kiện sau phiên",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "ETL cuối phiên thành công",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.BACKEND_URL }}/api/internal/alerts/triggers",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Service-Key",
+              "value": "={{ $env.SERVICE_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": false
+            }
+          },
+          "timeout": 30000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "date",
+              "value": "={{ DateTime.fromISO($json.started_at).setZone('Asia/Ho_Chi_Minh').toISODate() }}"
+            }
+          ]
+        }
+      },
+      "name": "Lấy điều kiện cảnh báo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "body.items",
+        "options": {
+          "destinationFieldName": "trigger"
+        }
+      },
+      "name": "Tách từng điều kiện",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        520,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ ['flow_reversal', 'negative_news'].includes($json.trigger.alert_type) }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "Cảnh báo theo phiên?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        780,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.BACKEND_URL }}/api/internal/alerts/dispatch",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Service-Key",
+              "value": "={{ $env.SERVICE_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": false
+            }
+          },
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ alert_type: $json.trigger.alert_type, entity_type: $json.trigger.entity_type, entity_code: $json.trigger.entity_code }) }}"
+      },
+      "name": "Tra người nhận cảnh báo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.body.recipients.length > 0 }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "Có người nhận?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "body.recipients",
+        "options": {
+          "destinationFieldName": "recipient"
+        }
+      },
+      "name": "Tách người nhận cảnh báo",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $('Tách từng điều kiện').item.json.trigger.alert_type === 'flow_reversal' }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "Đảo chiều dòng tiền?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "={{ $env.SMTP_FROM_EMAIL }}",
+        "toEmail": "={{ $json.recipient.email }}",
+        "subject": "={{ 'Cảnh báo đảo chiều dòng tiền: ' + $('Tách từng điều kiện').item.json.trigger.entity_code }}",
+        "emailFormat": "text",
+        "text": "={{ ['Đã ghi nhận tín hiệu đảo chiều dòng tiền cho ' + $('Tách từng điều kiện').item.json.trigger.entity_code,'Ngày tín hiệu: ' + $('Lấy điều kiện cảnh báo').item.json.body.date,'Lý do: ' + ($('Tách từng điều kiện').item.json.trigger.reason || 'Chưa có mô tả.'),'Xem thêm: ' + $env.APP_PUBLIC_URL,'Thông tin chỉ phục vụ học tập, không phải khuyến nghị đầu tư.'].join('\\n') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Gửi email đảo chiều dòng tiền",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2080,
+        20
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "={{ $env.SMTP_FROM_EMAIL }}",
+        "toEmail": "={{ $json.recipient.email }}",
+        "subject": "={{ 'Cảnh báo tin tiêu cực: ' + $('Tách từng điều kiện').item.json.trigger.entity_code }}",
+        "emailFormat": "text",
+        "text": "={{ ['Đã ghi nhận tín hiệu tin tiêu cực cho ' + $('Tách từng điều kiện').item.json.trigger.entity_code,'Cảm xúc phản ánh nội dung tin trong phiên và không dự báo biến động giá.','Ngày tín hiệu: ' + $('Lấy điều kiện cảnh báo').item.json.body.date,'Lý do: ' + ($('Tách từng điều kiện').item.json.trigger.reason || 'Chưa có mô tả.'),'Xem thêm: ' + $env.APP_PUBLIC_URL,'Thông tin chỉ phục vụ học tập, không phải khuyến nghị đầu tư.'].join('\\n') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Gửi email tin tiêu cực",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2080,
+        180
+      ],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "ETL cuối phiên thành công": {
+      "main": [
+        [
+          {
+            "node": "Lấy điều kiện cảnh báo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lấy điều kiện cảnh báo": {
+      "main": [
+        [
+          {
+            "node": "Tách từng điều kiện",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tách từng điều kiện": {
+      "main": [
+        [
+          {
+            "node": "Cảnh báo theo phiên?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cảnh báo theo phiên?": {
+      "main": [
+        [
+          {
+            "node": "Tra người nhận cảnh báo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tra người nhận cảnh báo": {
+      "main": [
+        [
+          {
+            "node": "Có người nhận?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Có người nhận?": {
+      "main": [
+        [
+          {
+            "node": "Tách người nhận cảnh báo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tách người nhận cảnh báo": {
+      "main": [
+        [
+          {
+            "node": "Đảo chiều dòng tiền?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đảo chiều dòng tiền?": {
+      "main": [
+        [
+          {
+            "node": "Gửi email đảo chiều dòng tiền",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gửi email tin tiêu cực",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "pinData": {}
+}

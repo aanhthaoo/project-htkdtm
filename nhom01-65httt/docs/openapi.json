@@ -336,6 +336,42 @@
         "title": "AuthResponse",
         "type": "object"
       },
+      "ChangePasswordRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "current_password": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 72,
+            "minLength": 8,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "ChangePasswordRequest",
+        "type": "object"
+      },
+      "ChangePasswordResponse": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "ChangePasswordResponse",
+        "type": "object"
+      },
       "ChatRequest": {
         "properties": {
           "message": {
@@ -1018,6 +1054,18 @@
               }
             ],
             "title": "Pct Change Prev"
+          },
+          "published_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Date"
           },
           "value": {
             "anyOf": [
@@ -2476,6 +2524,22 @@
         "title": "TopStock",
         "type": "object"
       },
+      "UpdateProfileRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "full_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Full Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "full_name"
+        ],
+        "title": "UpdateProfileRequest",
+        "type": "object"
+      },
       "UserOut": {
         "properties": {
           "created_at": {
@@ -3268,6 +3332,53 @@
         ]
       }
     },
+    "/api/auth/change-password": {
+      "post": {
+        "description": "Đổi mật khẩu của tài khoản đang đăng nhập.",
+        "operationId": "change_password_api_auth_change_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangePasswordResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change Password",
+        "tags": [
+          "TV4: Tài khoản"
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "operationId": "login_api_auth_login_post",
@@ -3332,6 +3443,51 @@
         "summary": "Me",
         "tags": [
           "Auth"
+        ]
+      },
+      "patch": {
+        "description": "Cập nhật hồ sơ của tài khoản đang đăng nhập.",
+        "operationId": "update_profile_api_auth_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Profile",
+        "tags": [
+          "TV4: Tài khoản"
         ]
       }
     },
@@ -3545,7 +3701,7 @@
     },
     "/api/macro/correlation": {
       "get": {
-        "description": "STUB: tương quan cuốn chiếu giữa chỉ số vĩ mô và dòng tiền khối ngoại. TV5 hoàn thiện; schema đã chốt.",
+        "description": "Tương quan Pearson trên các cặp cùng ngày trong cửa sổ phiên gần nhất.\n\nBỏ qua chỉ số nếu thiếu cặp dữ liệu hoặc hệ số không xác định.",
         "operationId": "macro_correlation_api_macro_correlation_get",
         "parameters": [
           {
@@ -3563,6 +3719,7 @@
             "name": "against",
             "required": false,
             "schema": {
+              "const": "foreign_net",
               "default": "foreign_net",
               "title": "Against",
               "type": "string"
@@ -3616,6 +3773,7 @@
     },
     "/api/macro/series": {
       "get": {
+        "description": "Lọc theo ngày của kỳ quan sát. Chuỗi tháng bỏ qua các kỳ có ngày công bố trong tương lai.",
         "operationId": "macro_series_api_macro_series_get",
         "parameters": [
           {
@@ -3661,6 +3819,20 @@
                 }
               ],
               "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "frequency",
+            "required": false,
+            "schema": {
+              "default": "daily",
+              "enum": [
+                "daily",
+                "monthly"
+              ],
+              "title": "Frequency",
+              "type": "string"
             }
           }
         ],

@@ -35,8 +35,8 @@ export default function Home() {
         </div>
       )}
 
-      <Card title="Dòng tiền theo nhóm nhà đầu tư">
-        <SupersetEmbed dashboardKey="overview" height={520} />
+      <Card title="Bức tranh thị trường">
+        <SupersetEmbed dashboardKey="overview" height={1080} />
       </Card>
 
       {!user && (

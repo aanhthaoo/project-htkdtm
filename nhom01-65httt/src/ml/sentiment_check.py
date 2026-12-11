@@ -52,6 +52,12 @@ def validate(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
             )
     if "label_llm" in df.columns:
         df["label_llm"] = df["label_llm"].map(normalize)
+        invalid = df["label_llm"].ne("") & ~df["label_llm"].isin(CLASSES)
+        for row in df.loc[invalid].itertuples():
+            errors.append(
+                f"Dòng {row.Index + 2} ({row.sample_id}): nhãn lượt hai "
+                f"'{row.label_llm}' không hợp lệ (chọn positive, neutral hoặc negative)"
+            )
     return df, errors
 
 
@@ -100,10 +106,15 @@ def main() -> int:
     dist = df["label_human"].value_counts(normalize=True).round(3).to_dict()
     print("Phân bố nhãn người:", dist)
     result = {"n": len(df), "distribution": dist}
-    if "label_llm" in df.columns and (df["label_llm"] != "").all():
-        result["human_vs_second_labeler"] = compare(df["label_human"], df["label_llm"])
-        m = result["human_vs_second_labeler"]
-        print(f"Hai lượt gán: khớp {m['accuracy']:.3f}, Cohen kappa {m['cohen_kappa']:.3f}")
+    if "label_llm" in df.columns:
+        paired = df.loc[df["label_llm"].ne("")]
+        if not paired.empty:
+            m = compare(paired["label_human"], paired["label_llm"])
+            result["human_vs_second_labeler"] = m
+            print(
+                f"Hai lượt gán ({m['n']} bài): khớp {m['accuracy']:.3f}, "
+                f"Cohen kappa {m['cohen_kappa']:.3f}"
+            )
     if not args.no_db:
         from ml import common
 

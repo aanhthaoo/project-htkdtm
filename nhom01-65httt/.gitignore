@@ -9,3 +9,6 @@ src/dbt_dw/.user.yml
 
 # Môi trường Python ảo của từng máy
 .venv/
+
+# Dashboard Superset xuat ra de luu trong kho (muc 3.4)
+!src/superset/dashboards/*.zip
