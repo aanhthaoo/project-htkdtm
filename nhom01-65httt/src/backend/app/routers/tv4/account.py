@@ -8,8 +8,8 @@ from sqlalchemy import text
 from app import db
 from app.core.deps import InvestorUser
 from app.core.errors import ApiError
-from app.routers.core_auth import UserOut
 from app.core.security import hash_password, verify_password
+from app.routers.core_auth import UserOut
 
 router = APIRouter(
     prefix="/api/auth",
