@@ -184,6 +184,12 @@
               "name": "log_tail",
               "value": "={{ $json.body.log_tail }}",
               "type": "string"
+            },
+            {
+              "id": "b4",
+              "name": "started_at",
+              "value": "={{ $json.body.started_at }}",
+              "type": "string"
             }
           ]
         },
@@ -244,6 +250,59 @@
         2340,
         20
       ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": "alert-triggers-after-close",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "name": "Lấy điều kiện cảnh báo sau phiên",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        2600,
+        20
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ DateTime.fromISO($json.started_at).setZone('Asia/Ho_Chi_Minh').weekday === 5 }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "ETL thứ Sáu?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        2600,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": "weekly-digest-after-close",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "name": "Chạy bản tin cuối tuần",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        2860,
+        -160
+      ],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -312,6 +371,120 @@
       "position": [
         780,
         220
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "job",
+              "name": "job",
+              "value": "after_close",
+              "type": "string"
+            },
+            {
+              "id": "stage",
+              "name": "stage",
+              "value": "start",
+              "type": "string"
+            },
+            {
+              "id": "run_id",
+              "name": "run_id",
+              "value": "={{ null }}",
+              "type": "number"
+            },
+            {
+              "id": "event_id",
+              "name": "event_id",
+              "value": "={{ $json.statusCode === 201 ? $json.body?.run_id ?? null : null }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Chuẩn bị báo lỗi khởi động",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1040,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": "etl-failure-notification",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "name": "Báo lỗi khởi động ETL",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        260
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "job",
+              "name": "job",
+              "value": "after_close",
+              "type": "string"
+            },
+            {
+              "id": "stage",
+              "name": "stage",
+              "value": "run",
+              "type": "string"
+            },
+            {
+              "id": "run_id",
+              "name": "run_id",
+              "value": "={{ $('Lưu mã lần chạy').first().json.run_id }}",
+              "type": "number"
+            },
+            {
+              "id": "event_id",
+              "name": "event_id",
+              "value": "={{ $json.statusCode === 201 ? $json.body?.run_id ?? null : null }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Chuẩn bị báo lỗi thực thi",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2600,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": "etl-failure-notification",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "name": "Báo lỗi thực thi ETL",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        2860,
+        200
       ],
       "onError": "continueRegularOutput"
     }
@@ -442,6 +615,77 @@
         [
           {
             "node": "Ghi lỗi vào nhật ký (chuỗi lỗi)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Xong": {
+      "main": [
+        [
+          {
+            "node": "Lấy điều kiện cảnh báo sau phiên",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "ETL thứ Sáu?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ETL thứ Sáu?": {
+      "main": [
+        [
+          {
+            "node": "Chạy bản tin cuối tuần",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi lỗi vào nhật ký (không khởi động được)": {
+      "main": [
+        [
+          {
+            "node": "Chuẩn bị báo lỗi khởi động",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chuẩn bị báo lỗi khởi động": {
+      "main": [
+        [
+          {
+            "node": "Báo lỗi khởi động ETL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi lỗi vào nhật ký (chuỗi lỗi)": {
+      "main": [
+        [
+          {
+            "node": "Chuẩn bị báo lỗi thực thi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chuẩn bị báo lỗi thực thi": {
+      "main": [
+        [
+          {
+            "node": "Báo lỗi thực thi ETL",
             "type": "main",
             "index": 0
           }

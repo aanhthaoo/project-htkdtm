@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 480" role="img" aria-labelledby="title"><title id="title">Từ nguồn dữ liệu đến giao diện phân tích</title>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#475569"/></marker></defs>
+  <rect width="100%" height="100%" fill="white"/>
+  <text x="28" y="41" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#17324d">Từ nguồn dữ liệu đến giao diện phân tích</text>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="28" y="70" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="165" y="96" font-size="15" font-weight="bold">VNDirect · CafeF · Vietcap</text><text x="165" y="119" font-size="14">Giá, giao dịch và danh mục</text></g>
+  <path d="M303 103h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="363" y="70" width="274" height="66" rx="8" fill="#d9eef1" stroke="#37718e"/><text x="500" y="96" font-size="15" font-weight="bold">raw → stg</text><text x="500" y="119" font-size="14">Chuẩn hóa mã và phiên</text></g>
+  <path d="M638 103h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="698" y="70" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="835" y="96" font-size="15" font-weight="bold">Kho dw</text><text x="835" y="119" font-size="14">Giá và dòng tiền theo mã</text></g>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="28" y="170" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="165" y="196" font-size="15" font-weight="bold">yfinance · CSV nhập tay</text><text x="165" y="219" font-size="14">Chỉ số quốc tế và trong nước</text></g>
+  <path d="M303 203h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="363" y="170" width="274" height="66" rx="8" fill="#d9eef1" stroke="#37718e"/><text x="500" y="196" font-size="15" font-weight="bold">raw → stg</text><text x="500" y="219" font-size="14">Chuẩn hóa kỳ và ngày công bố</text></g>
+  <path d="M638 203h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="698" y="170" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="835" y="196" font-size="15" font-weight="bold">fact_macro_indicator</text><text x="835" y="219" font-size="14">Chuỗi vĩ mô theo kỳ</text></g>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="28" y="270" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="165" y="296" font-size="15" font-weight="bold">RSS · thu thập tin</text><text x="165" y="319" font-size="14">Tiêu đề, nguồn, ngày đăng</text></g>
+  <path d="M303 303h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="363" y="270" width="274" height="66" rx="8" fill="#d9eef1" stroke="#37718e"/><text x="500" y="296" font-size="15" font-weight="bold">ETL tin tức</text><text x="500" y="319" font-size="14">Lọc trùng, ghép mã và phiên</text></g>
+  <path d="M638 303h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="698" y="270" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="835" y="296" font-size="15" font-weight="bold">dim_article</text><text x="835" y="319" font-size="14">Đầu vào mô hình cảm xúc</text></g>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="28" y="370" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="165" y="396" font-size="15" font-weight="bold">Kho dw</text><text x="165" y="419" font-size="14">Bảng chiều và bảng sự kiện</text></g>
+  <path d="M303 403h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="363" y="370" width="274" height="66" rx="8" fill="#d9eef1" stroke="#37718e"/><text x="500" y="396" font-size="15" font-weight="bold">API / Superset</text><text x="500" y="419" font-size="14">Truy vấn dữ liệu và chỉ số</text></g>
+  <path d="M638 403h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="698" y="370" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="835" y="396" font-size="15" font-weight="bold">React</text><text x="835" y="419" font-size="14">Trang tin, vĩ mô và dashboard</text></g>
+</svg>

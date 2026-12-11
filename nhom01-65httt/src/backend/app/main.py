@@ -25,6 +25,7 @@ from app.routers.tv2 import admin as tv2_admin
 from app.routers.tv2 import chat as tv2_chat
 from app.routers.tv2 import stocks_watch as tv2_stocks
 from app.routers.tv3 import market_sectors as tv3_market
+from app.routers.tv4 import account as tv4_account
 from app.routers.tv4 import predictions as tv4_predictions
 from app.routers.tv5 import news_macro as tv5_news
 
@@ -97,4 +98,5 @@ app.include_router(tv2_stocks.router)
 app.include_router(tv2_chat.router)
 app.include_router(tv2_admin.router)
 app.include_router(tv4_predictions.router)
+app.include_router(tv4_account.router)
 app.include_router(tv5_news.router)

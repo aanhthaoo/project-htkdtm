@@ -41,14 +41,14 @@ Cột "Dữ liệu": **thật** = đọc từ `dw`/`app`; **stub** = mẫu đún
 | Nhúng Superset | `GET /api/superset/dashboards`, `GET /api/superset/embed/{key}` | theo từng dashboard | thật | TV1 (TV3 thêm dashboard) |
 | Thị trường | `GET /api/market/overview?date=` | guest | thật | TV3 |
 | Ngành | `GET /api/sectors/flow?from=&to=&granularity=day\|week\|month&investor_type=` | investor | thật | TV3 |
-| | `GET /api/sectors/{icb_l2_code}` | investor | **stub** | TV3 |
+| | `GET /api/sectors/{icb_l2_code}` | investor | thật | TV3 |
 | Mã | `GET /api/stocks?query=&exchange=&sector=` | investor | thật | TV2 |
 | | `GET /api/stocks/{symbol}`, `/prices?from=&to=&days=`, `/flow?from=&to=&investor_type=&days=&granularity=day\|week` | investor | thật | TV2 |
 | | `GET /api/stocks/top-net?side=buy\|sell&investor_type=&period=&limit=` | investor | thật | TV3 |
 | Tin tức | `GET /api/news?symbol=&sector=&from=&to=` | guest (tối đa 5 tin) / investor | thật (cảm xúc `null` với bài không nhắc mã/ngành nào) | TV5 |
 | | `GET /api/news/highlights` | guest | thật | TV5 |
-| Vĩ mô | `GET /api/macro/series?codes=USDVND,DXY&from=&to=` | investor | thật | TV5 |
-| | `GET /api/macro/correlation?codes=&against=&window=` | investor | **stub** | TV5 |
+| Vĩ mô | `GET /api/macro/series` với `codes`, `from`, `to` và `frequency` (mặc định `daily`; `monthly` trả thêm ngày công bố) | investor | thật | TV5 |
+| | `GET /api/macro/correlation` với `codes`, `against=foreign_net` và `window` (phiên); hệ số Pearson ghép cùng ngày | investor | thật | TV5 |
 | Dự báo | `GET /api/predictions?week=&horizon=` | investor | **stub** | TV4 |
 | | `GET /api/predictions/accuracy?weeks=` | investor | **stub** | TV4 |
 | | `GET /api/recommendations?week=` | investor | thật (N9) | TV4 |
@@ -64,6 +64,8 @@ Cột "Dữ liệu": **thật** = đọc từ `dw`/`app`; **stub** = mẫu đún
 | API mô hình | `POST /ml/predict`, `/ml/cluster` | khóa dịch vụ | thật (đọc kết quả mô hình trong `dw`) | TV1 |
 | | `POST /ml/sentiment` | khóa dịch vụ | thật nếu tiến trình backend có mô hình và thư viện học máy; **không** thì dữ liệu mẫu `stub: true` (image backend chưa có torch) | TV1 |
 | Hệ thống | `GET /health` | công khai | thật | TV1 |
+| Tài khoản | `PATCH /api/auth/me` | investor | thật | TV4 |
+| Tài khoản | `POST /api/auth/change-password` | investor | thật | TV4 |
 
 **Khuyến nghị (N9).** `GET /api/recommendations` trả 19 ngành xếp theo điểm giảm dần. Giữ nguyên các trường đã chốt (`action`, `signal`, `reason`) và **thêm** `confidence` (`high|medium|low`), `score`, `signals` (mã tín hiệu kích hoạt), `prob_inflow`, `rule_version`; các trường thêm đều có giá trị mặc định nên client cũ không hỏng. Quy tắc cố định và công khai: `docs/ml_ket_qua.md` mục 5. `signal` ưu tiên `mismatch` (lệch pha) rồi `reversal` rồi `none`. Dự báo `/api/predictions` thêm trường `rank` (1 = ngành được dự báo mua ròng mạnh nhất tuần đó).
 
