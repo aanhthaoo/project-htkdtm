@@ -4362,7 +4362,7 @@
     },
     "/api/sectors/{icb_l2_code}": {
       "get": {
-        "description": "STUB: chi tiết ngành (dòng tiền, cảm xúc, top mã). TV3 hoàn thiện; schema đã chốt.",
+        "description": "Chi tiết một ngành ICB cấp 2.\n\n- `net_bn_by_week`: mua/bán ròng của nhóm `investor_type` (mặc định khối ngoại)\n  trong `weeks` tuần gần nhất có dữ liệu, cũ trước mới sau.\n- `sentiment_label`: nhãn cảm xúc tin của ngành trong tuần gần nhất có tin\n  (tin nhắc ngành hoặc nhắc mã thuộc ngành), None nếu ngành chưa có tin.\n- `top_stocks`: các mã có giá trị ròng lớn nhất về độ lớn (cả vào lẫn ra) trong\n  `top_weeks` tuần cuối của chuỗi trên; dấu của `net_bn` cho biết vào (+) hay ra (-).",
         "operationId": "sector_detail_api_sectors__icb_l2_code__get",
         "parameters": [
           {
@@ -4372,6 +4372,63 @@
             "schema": {
               "title": "Icb L2 Code",
               "type": "string"
+            }
+          },
+          {
+            "description": "Số tuần dòng tiền",
+            "in": "query",
+            "name": "weeks",
+            "required": false,
+            "schema": {
+              "default": 26,
+              "description": "Số tuần dòng tiền",
+              "maximum": 104,
+              "minimum": 4,
+              "title": "Weeks",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "investor_type",
+            "required": false,
+            "schema": {
+              "default": "FOREIGN",
+              "enum": [
+                "FOREIGN",
+                "PROP",
+                "OTHER_DOMESTIC"
+              ],
+              "title": "Investor Type",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Số tuần tính top mã",
+            "in": "query",
+            "name": "top_weeks",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "description": "Số tuần tính top mã",
+              "maximum": 26,
+              "minimum": 1,
+              "title": "Top Weeks",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Số mã trong top",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "description": "Số mã trong top",
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
             }
           }
         ],
