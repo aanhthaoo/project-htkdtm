@@ -64,6 +64,8 @@ Cột "Dữ liệu": **thật** = đọc từ `dw`/`app`; **stub** = mẫu đún
 | API mô hình | `POST /ml/predict`, `/ml/cluster` | khóa dịch vụ | thật (đọc kết quả mô hình trong `dw`) | TV1 |
 | | `POST /ml/sentiment` | khóa dịch vụ | thật nếu tiến trình backend có mô hình và thư viện học máy; **không** thì dữ liệu mẫu `stub: true` (image backend chưa có torch) | TV1 |
 | Hệ thống | `GET /health` | công khai | thật | TV1 |
+| Tài khoản | `PATCH /api/auth/me` | investor | thật | TV4 |
+| Tài khoản | `POST /api/auth/change-password` | investor | thật | TV4 |
 
 **Khuyến nghị (N9).** `GET /api/recommendations` trả 19 ngành xếp theo điểm giảm dần. Giữ nguyên các trường đã chốt (`action`, `signal`, `reason`) và **thêm** `confidence` (`high|medium|low`), `score`, `signals` (mã tín hiệu kích hoạt), `prob_inflow`, `rule_version`; các trường thêm đều có giá trị mặc định nên client cũ không hỏng. Quy tắc cố định và công khai: `docs/ml_ket_qua.md` mục 5. `signal` ưu tiên `mismatch` (lệch pha) rồi `reversal` rồi `none`. Dự báo `/api/predictions` thêm trường `rank` (1 = ngành được dự báo mua ròng mạnh nhất tuần đó).
 

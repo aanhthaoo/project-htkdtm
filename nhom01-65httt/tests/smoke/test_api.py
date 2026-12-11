@@ -764,3 +764,161 @@ def test_thoi_gian_phan_hoi_khuyen_nghi_va_api_mo_hinh_hop_ly(client, investor):
         start = time.perf_counter()
         assert call().status_code == 200
         assert time.perf_counter() - start < 2.0
+
+
+# ---------------- TV4: Quan ly tai khoan ----------------
+
+TV4_NEW_PASSWORD = "Mat-khau-moi-thu-nghiem-2026"
+
+
+def test_tv4_doi_mat_khau_thanh_cong(client, investor):
+    response = client.post(
+        "/api/auth/change-password",
+        headers=investor["headers"],
+        json={
+            "current_password": PASSWORD,
+            "new_password": TV4_NEW_PASSWORD,
+        },
+    )
+
+    assert response.status_code == 200
+
+    # Kiểm tra không lộ mật khẩu.
+    assert "password_hash" not in response.json()
+    assert PASSWORD not in response.text
+    assert TV4_NEW_PASSWORD not in response.text
+
+    # Kiểm tra mật khẩu trong database.
+    with get_engine().connect() as conn:
+        stored = conn.execute(
+            text(
+                "SELECT password_hash FROM app.users "
+                "WHERE id = :i"
+            ),
+            {"i": investor["user"]["id"]},
+        ).scalar_one()
+
+    assert stored != TV4_NEW_PASSWORD
+    assert stored.startswith("$2")
+    assert security.verify_password(
+        TV4_NEW_PASSWORD, stored
+    )
+    assert stored not in response.text
+
+    # Đăng nhập bằng mật khẩu mới.
+    login_new = client.post(
+        "/api/auth/login",
+        json={
+            "email": investor["email"],
+            "password": TV4_NEW_PASSWORD,
+        },
+    )
+
+    assert login_new.status_code == 200
+
+    # Mật khẩu cũ không còn đăng nhập được.
+    login_old = client.post(
+        "/api/auth/login",
+        json={
+            "email": investor["email"],
+            "password": PASSWORD,
+        },
+    )
+
+    assert login_old.status_code == 401
+    assert login_old.json()["error"]["code"] == "invalid_credentials"
+
+
+def test_tv4_doi_mat_khau_sai_mat_khau_cu(client, investor):
+    response = client.post(
+        "/api/auth/change-password",
+        headers=investor["headers"],
+        json={
+            "current_password": "mat-khau-sai",
+            "new_password": TV4_NEW_PASSWORD,
+        },
+    )
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "invalid_credentials"
+
+
+def test_tv4_doi_mat_khau_qua_ngan(client, investor):
+    response = client.post(
+        "/api/auth/change-password",
+        headers=investor["headers"],
+        json={
+            "current_password": PASSWORD,
+            "new_password": "123",
+        },
+    )
+
+    assert response.status_code == 422
+    assert PASSWORD not in response.text
+
+
+def test_tv4_doi_mat_khau_chua_dang_nhap(client):
+    response = client.post(
+        "/api/auth/change-password",
+        json={
+            "current_password": PASSWORD,
+            "new_password": TV4_NEW_PASSWORD,
+        },
+    )
+
+    assert response.status_code == 401
+
+
+def test_tv4_cap_nhat_ho_so(client, investor):
+    response = client.patch(
+        "/api/auth/me",
+        headers=investor["headers"],
+        json={"full_name": "Kiem thu TV4"},
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["full_name"] == "Kiem thu TV4"
+    assert data["email"] == investor["email"]
+    assert data["role"] == "investor"
+    assert "password_hash" not in data
+
+    me = client.get(
+        "/api/auth/me",
+        headers=investor["headers"],
+    )
+
+    assert me.status_code == 200
+    assert me.json()["full_name"] == "Kiem thu TV4"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"full_name": "   "},
+        {"full_name": "Ten moi", "role": "admin"},
+        {"full_name": "Ten moi", "email": "other@example.com"},
+        {"full_name": "Ten moi", "id": 123},
+    ],
+)
+def test_tv4_cap_nhat_ho_so_khong_hop_le(
+    client, investor, payload
+):
+    response = client.patch(
+        "/api/auth/me",
+        headers=investor["headers"],
+        json=payload,
+    )
+
+    assert response.status_code == 422
+
+
+def test_tv4_cap_nhat_ho_so_chua_dang_nhap(client):
+    response = client.patch(
+        "/api/auth/me",
+        json={"full_name": "Kiem thu TV4"},
+    )
+
+    assert response.status_code == 401
