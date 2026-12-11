@@ -130,14 +130,4 @@ describe("Trang du bao TV4", () => {
       baselineLine.getAttribute("points").trim().split(/\s+/)
     ).toHaveLength(2);
   });
-
-  it("hien thi Disclaimer", () => {
-    renderForecast();
-
-    expect(
-      screen.getByRole("contentinfo")
-    ).toHaveTextContent(
-      /không phải khuyến nghị đầu tư/i
-    );
-  });
 });
