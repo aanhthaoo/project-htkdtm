@@ -47,8 +47,8 @@ Cột "Dữ liệu": **thật** = đọc từ `dw`/`app`; **stub** = mẫu đún
 | | `GET /api/stocks/top-net?side=buy\|sell&investor_type=&period=&limit=` | investor | thật | TV3 |
 | Tin tức | `GET /api/news?symbol=&sector=&from=&to=` | guest (tối đa 5 tin) / investor | thật (cảm xúc `null` với bài không nhắc mã/ngành nào) | TV5 |
 | | `GET /api/news/highlights` | guest | thật | TV5 |
-| Vĩ mô | `GET /api/macro/series?codes=USDVND,DXY&from=&to=` | investor | thật | TV5 |
-| | `GET /api/macro/correlation?codes=&against=&window=` | investor | **stub** | TV5 |
+| Vĩ mô | `GET /api/macro/series` với `codes`, `from`, `to` và `frequency` (mặc định `daily`; `monthly` trả thêm ngày công bố) | investor | thật | TV5 |
+| | `GET /api/macro/correlation` với `codes`, `against=foreign_net` và `window` (phiên); hệ số Pearson ghép cùng ngày | investor | thật | TV5 |
 | Dự báo | `GET /api/predictions?week=&horizon=` | investor | **stub** | TV4 |
 | | `GET /api/predictions/accuracy?weeks=` | investor | **stub** | TV4 |
 | | `GET /api/recommendations?week=` | investor | thật (N9) | TV4 |

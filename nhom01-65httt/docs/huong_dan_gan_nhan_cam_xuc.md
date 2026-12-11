@@ -32,7 +32,7 @@ python -m ml.sentiment_check <tệp>.csv --json ket_qua.json
 
 Lệnh báo từng dòng chưa điền hoặc sai nhãn (và chưa đo cho đến khi sửa xong). Khi tệp hợp lệ, nó in phân bố nhãn, độ nhất quán giữa hai lượt gán (nếu cột `label_llm` được điền) và **người so với mô hình**: accuracy, F1, Cohen kappa và ma trận nhầm (hàng là người). Bài nào không nhắc mã hay ngành nào thì mô hình không có điểm nên bị loại khỏi phép so.
 
-Đo độ nhất quán giữa hai người: đưa nhãn của người thứ hai vào cột `label_llm` của bản tệp thứ nhất (cột này chỉ là "lượt gán thứ hai") rồi chạy lệnh trên.
+Người thứ hai gán độc lập 100 bài đầu trong một bản sao chưa điền nhãn. Nếu có tệp `data/samples/sentiment_validation_second_review_100.csv`, điền cột `label_human` trong tệp đó. Sau khi hai người làm xong, đối chiếu theo `sample_id` và đưa nhãn của người thứ hai vào cột `label_llm` của bản tệp thứ nhất. Để trống cột này ở 290 bài còn lại. Chạy lệnh trên và xác nhận kết quả `human_vs_second_labeler.n` là 100 trước khi thảo luận các bài có nhãn khác nhau.
 
 ## 3. Đọc kết quả
 

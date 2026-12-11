@@ -258,6 +258,49 @@ def test_tin_khong_tra_toan_van(client):
     }
 
 
+def test_tin_loc_theo_ma_tren_kho_that(client, investor):
+    with get_engine().connect() as conn:
+        urls = set(conn.scalars(text("""
+            SELECT DISTINCT a.url FROM dw.dim_article a
+            JOIN dw.bridge_article_entity b USING (article_key)
+            JOIN dw.dim_stock s USING (stock_key)
+            WHERE s.symbol = 'FPT' AND b.entity_type = 'STOCK'
+              AND a.is_market_related AND NOT a.is_duplicate AND a.session_date IS NOT NULL
+        """)))
+    assert len(urls) > 5
+    for headers, size in [({}, 5), (investor["headers"], 10)]:
+        response = client.get("/api/news", params={"symbol": "fpt", "page_size": 10}, headers=headers)
+        assert response.status_code == 200
+        items = response.json()["items"]
+        assert len(items) == size
+        assert all(item["url"] in urls for item in items)
+
+
+def test_chuoi_thang_so_voi_kho_that(client, investor, admin):
+    path = "/api/macro/series"
+    params = {"frequency": "monthly", "codes": "CPI_YOY", "from": "2020-01-01", "to": "2026-12-31"}
+    assert client.get(path, params=params).status_code == 401
+    with get_engine().connect() as conn:
+        expected = conn.execute(text("""
+            SELECT m.trade_date, to_date(m.published_date_key::text, 'YYYYMMDD') AS released, m.value
+            FROM dw.fact_macro_indicator m JOIN dw.dim_indicator i USING (indicator_key)
+            WHERE i.code = 'CPI_YOY' AND i.frequency = 'monthly' AND m.source = 'manual_csv'
+              AND m.trade_date BETWEEN '2020-01-01' AND '2026-12-31'
+              AND (m.published_date_key IS NULL OR to_date(m.published_date_key::text, 'YYYYMMDD') <= CURRENT_DATE)
+            ORDER BY m.trade_date
+        """)).all()
+    for user in (investor, admin):
+        response = client.get(path, params=params, headers=user["headers"])
+        assert response.status_code == 200
+        series = response.json()["series"]
+        assert [entry["code"] for entry in series] == (["CPI_YOY"] if expected else [])
+        points = series[0]["points"] if series else []
+        assert [(p["date"], p["published_date"], p["value"]) for p in points] == [
+            (day.isoformat(), released.isoformat() if released else None, float(value) if value is not None else None)
+            for day, released, value in expected
+        ]
+
+
 def test_phan_trang_toi_da_100(client, investor):
     assert client.get("/api/stocks?page_size=101", headers=investor["headers"]).status_code == 422
     assert client.get("/api/stocks?page=0", headers=investor["headers"]).status_code == 422

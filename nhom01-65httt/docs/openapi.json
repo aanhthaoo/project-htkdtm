@@ -1047,6 +1047,18 @@
             ],
             "title": "Pct Change Prev"
           },
+          "published_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Date"
+          },
           "value": {
             "anyOf": [
               {
@@ -3653,7 +3665,7 @@
     },
     "/api/macro/correlation": {
       "get": {
-        "description": "STUB: tương quan cuốn chiếu giữa chỉ số vĩ mô và dòng tiền khối ngoại. TV5 hoàn thiện; schema đã chốt.",
+        "description": "Tương quan Pearson trên các cặp cùng ngày trong cửa sổ phiên gần nhất.\n\nBỏ qua chỉ số nếu thiếu cặp dữ liệu hoặc hệ số không xác định.",
         "operationId": "macro_correlation_api_macro_correlation_get",
         "parameters": [
           {
@@ -3671,6 +3683,7 @@
             "name": "against",
             "required": false,
             "schema": {
+              "const": "foreign_net",
               "default": "foreign_net",
               "title": "Against",
               "type": "string"
@@ -3724,6 +3737,7 @@
     },
     "/api/macro/series": {
       "get": {
+        "description": "Lọc theo ngày của kỳ quan sát. Chuỗi tháng bỏ qua các kỳ có ngày công bố trong tương lai.",
         "operationId": "macro_series_api_macro_series_get",
         "parameters": [
           {
@@ -3769,6 +3783,20 @@
                 }
               ],
               "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "frequency",
+            "required": false,
+            "schema": {
+              "default": "daily",
+              "enum": [
+                "daily",
+                "monthly"
+              ],
+              "title": "Frequency",
+              "type": "string"
             }
           }
         ],

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 380" role="img" aria-labelledby="title"><title id="title">Điều kiện kích hoạt và đích nhận thông báo</title>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#475569"/></marker></defs>
+  <rect width="100%" height="100%" fill="white"/>
+  <text x="28" y="41" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#17324d">Điều kiện kích hoạt và đích nhận thông báo</text>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="28" y="70" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="165" y="96" font-size="15" font-weight="bold">ETL sau đóng cửa thành công</text><text x="165" y="119" font-size="14">Chạy sau khi kết thúc phiên</text></g>
+  <path d="M303 103h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="363" y="70" width="274" height="66" rx="8" fill="#d9eef1" stroke="#37718e"/><text x="500" y="96" font-size="15" font-weight="bold">Cảnh báo theo phiên</text><text x="500" y="119" font-size="14">Lấy triggers, gọi dispatch</text></g>
+  <path d="M638 103h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="698" y="70" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="835" y="96" font-size="15" font-weight="bold">SMTP → người đăng ký</text><text x="835" y="119" font-size="14">Đảo chiều dòng tiền / tin tiêu cực</text></g>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="28" y="170" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="165" y="196" font-size="15" font-weight="bold">ETL thành công ngày thứ Sáu</text><text x="165" y="219" font-size="14">Cổng kiểm tra ngày trong tuần</text></g>
+  <path d="M303 203h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="363" y="170" width="274" height="66" rx="8" fill="#d9eef1" stroke="#37718e"/><text x="500" y="196" font-size="15" font-weight="bold">Bản tin tuần</text><text x="500" y="219" font-size="14">Lấy digest và danh sách người nhận</text></g>
+  <path d="M638 203h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="698" y="170" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="835" y="196" font-size="15" font-weight="bold">SMTP → người đăng ký</text><text x="835" y="219" font-size="14">Tóm tắt tuần, liên kết về ứng dụng</text></g>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="28" y="270" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="165" y="296" font-size="15" font-weight="bold">ETL báo lỗi</text><text x="165" y="319" font-size="14">Lịch chạy hoặc webhook chạy lại</text></g>
+  <path d="M303 303h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="363" y="270" width="274" height="66" rx="8" fill="#d9eef1" stroke="#37718e"/><text x="500" y="296" font-size="15" font-weight="bold">Thông báo lỗi ETL</text><text x="500" y="319" font-size="14">Soạn tên job và mã tra cứu</text></g>
+  <path d="M638 303h57" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#17324d"><rect x="698" y="270" width="274" height="66" rx="8" fill="#eef4fa" stroke="#37718e"/><text x="835" y="296" font-size="15" font-weight="bold">SMTP → quản trị</text><text x="835" y="319" font-size="14">Đối chiếu bản ghi app.etl_runs</text></g>
+</svg>

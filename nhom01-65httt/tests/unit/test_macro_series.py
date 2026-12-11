@@ -33,12 +33,12 @@ def test_macro_points_by_frequency(macro_api, frequency):
     code = "CPI_YOY" if monthly else "DXY"
     row = SimpleNamespace(
         indicator_code=code, indicator_name=code, unit="%" if monthly else "index",
-        trade_date=date(2026, 10, 31), value=3.1, pct_change_prev=None,
+        trade_date=date(2024, 10, 31), value=3.1, pct_change_prev=None,
     )
     if monthly:
-        row.published_date = date(2026, 11, 5)
+        row.published_date = date(2024, 11, 5)
     conn.execute.return_value.all.return_value = [row]
-    params = {"codes": code.lower(), "from": "2026-10-01", "to": "2026-10-31"}
+    params = {"codes": code.lower(), "from": "2024-10-01", "to": "2024-10-31"}
     if frequency:
         params["frequency"] = frequency
     response = client.get("/api/macro/series", params=params)
@@ -46,12 +46,44 @@ def test_macro_points_by_frequency(macro_api, frequency):
     assert response.status_code == 200, response.text
     query, bindings = conn.execute.call_args.args
     assert ("dw.fact_macro_indicator" if monthly else "dw.ds_macro_daily") in str(query)
-    assert bindings == {"codes": [code], "d1": date(2026, 10, 1), "d2": date(2026, 10, 31)}
-    point = {"date": "2026-10-31", "value": 3.1, "pct_change_prev": None}
+    assert bindings == {"codes": [code], "d1": date(2024, 10, 1), "d2": date(2024, 10, 31)}
+    point = {"date": "2024-10-31", "value": 3.1, "pct_change_prev": None}
     if monthly:
-        point["published_date"] = "2026-11-05"
+        point["published_date"] = "2024-11-05"
     assert response.json()["series"] == [
         {"code": code, "name_vi": code, "unit": row.unit, "points": [point]}
+    ]
+
+
+def test_monthly_series_excludes_future_publications(macro_api, monkeypatch):
+    class FixedDate(date):
+        @classmethod
+        def today(cls):
+            return cls(2024, 11, 5)
+
+    monkeypatch.setattr(news_macro, "date", FixedDate)
+    client, conn = macro_api
+    conn.execute.return_value.all.return_value = [
+        SimpleNamespace(
+            indicator_code="CPI_YOY", indicator_name="CPI", unit="%",
+            trade_date=period_end, value=3.1, pct_change_prev=None, published_date=published,
+        )
+        for period_end, published in [
+            (date(2024, 8, 31), date(2024, 9, 5)),
+            (date(2024, 9, 30), date(2024, 11, 5)),
+            (date(2024, 10, 31), date(2024, 11, 6)),
+        ]
+    ]
+    response = client.get(
+        "/api/macro/series",
+        params={"codes": "CPI_YOY", "frequency": "monthly", "from": "2024-08-01", "to": "2024-11-06"},
+    )
+
+    assert response.status_code == 200, response.text
+    points = response.json()["series"][0]["points"]
+    assert [(point["date"], point["published_date"]) for point in points] == [
+        ("2024-08-31", "2024-09-05"),
+        ("2024-09-30", "2024-11-05"),
     ]
 
 

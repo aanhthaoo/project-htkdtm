@@ -1,0 +1,57 @@
+{
+  "id": "etl-failure-notification",
+  "name": "ETL - Báo lỗi cho quản trị viên",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Nhận thông tin lỗi ETL",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "={{ $env.SMTP_FROM_EMAIL }}",
+        "toEmail": "={{ $env.ETL_ALERT_EMAIL_TO }}",
+        "subject": "={{ '[ETL] Job thất bại: ' + $json.job }}",
+        "emailFormat": "text",
+        "text": "={{ ['Job: ' + $json.job,'Giai đoạn: ' + (({ start: 'Khởi động job', run: 'Thực thi job' })[$json.stage] || 'Chưa xác định'),'Mã lần chạy: ' + ($json.run_id ?? 'Chưa có'),'Mã nhật ký lỗi: ' + ($json.event_id ?? 'Chưa có'),'Xem nhật ký tại: ' + $env.APP_PUBLIC_URL.replace(/\\/+$/, '') + '/admin','Thông tin chỉ phục vụ học tập, không phải khuyến nghị đầu tư.'].join('\\n') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Gửi email lỗi ETL",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        260,
+        100
+      ],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Nhận thông tin lỗi ETL": {
+      "main": [
+        [
+          {
+            "node": "Gửi email lỗi ETL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "pinData": {}
+}
