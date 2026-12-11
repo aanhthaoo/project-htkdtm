@@ -374,6 +374,60 @@ class DashboardSpec:
 # Dashboard mẫu để kiểm tra vòng nhúng + phân quyền (TV3 dựng 6 dashboard thật theo cùng cách này)
 DASHBOARDS: list[DashboardSpec] = [
     DashboardSpec(
+        "overview",
+        "Tổng quan thị trường",
+        [
+            "Khối ngoại mua/bán ròng phiên gần nhất",
+            "Giá trị giao dịch thị trường",
+            "VN-Index đóng cửa",
+            "Mua/bán ròng 20 phiên theo nhóm nhà đầu tư",
+            "Top ngành khối ngoại mua/bán ròng 4 tuần",
+        ],
+    ),
+    DashboardSpec(
+        "sector-rotation",
+        "Luân chuyển ngành",
+        [
+            "Khối ngoại mua/bán ròng theo ngành và tuần",
+            "Tỷ lệ ròng trên giao dịch theo ngành và tuần",
+            "Top ngành khối ngoại mua/bán ròng 4 tuần",
+            "Top ngành khối ngoại mua/bán ròng 12 tuần",
+            "Tỷ trọng giao dịch của ngành theo tuần",
+        ],
+    ),
+    DashboardSpec(
+        "investors",
+        "Nhà đầu tư",
+        [
+            "Lũy kế mua/bán ròng theo nhóm nhà đầu tư",
+            "Mua/bán ròng 20 phiên theo nhóm nhà đầu tư",
+            "Mua/bán ròng theo tháng và nhóm nhà đầu tư",
+            "Mua/bán ròng theo sàn và nhóm nhà đầu tư",
+            "Mua/bán ròng theo nhóm vốn hóa và nhóm nhà đầu tư",
+            "Tỷ trọng giao dịch theo nhóm nhà đầu tư",
+        ],
+    ),
+    DashboardSpec(
+        "flow-sentiment",
+        "Dòng tiền và tâm lý",
+        [
+            "Điểm cảm xúc tin theo ngành và tuần",
+            "Khối ngoại mua/bán ròng theo ngành và tuần",
+            "Tỷ lệ tin tích cực và tiêu cực theo tuần",
+            "Số bài liên quan chứng khoán theo tuần",
+            "Mã được nhắc nhiều nhất 4 tuần",
+        ],
+    ),
+    DashboardSpec(
+        "forecast",
+        "Dự báo và khuyến nghị",
+        [
+            "Độ chính xác dự báo theo tháng",
+            "Xác suất dòng tiền khối ngoại vào theo ngành và tuần",
+            "Dòng tiền ròng dự báo và thực tế theo tuần",
+        ],
+    ),
+    DashboardSpec(
         "tong-quan-demo",
         "Tổng quan (mẫu, khách xem được)",
         ["[Thử] Mua/bán ròng theo nhóm nhà đầu tư", "[Thử] Lũy kế mua/bán ròng"],

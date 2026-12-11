@@ -41,7 +41,7 @@ Cột "Dữ liệu": **thật** = đọc từ `dw`/`app`; **stub** = mẫu đún
 | Nhúng Superset | `GET /api/superset/dashboards`, `GET /api/superset/embed/{key}` | theo từng dashboard | thật | TV1 (TV3 thêm dashboard) |
 | Thị trường | `GET /api/market/overview?date=` | guest | thật | TV3 |
 | Ngành | `GET /api/sectors/flow?from=&to=&granularity=day\|week\|month&investor_type=` | investor | thật | TV3 |
-| | `GET /api/sectors/{icb_l2_code}` | investor | **stub** | TV3 |
+| | `GET /api/sectors/{icb_l2_code}` | investor | thật | TV3 |
 | Mã | `GET /api/stocks?query=&exchange=&sector=` | investor | thật | TV2 |
 | | `GET /api/stocks/{symbol}`, `/prices`, `/flow` | investor | thật | TV2 |
 | | `GET /api/stocks/top-net?side=buy\|sell&investor_type=&period=&limit=` | investor | thật | TV3 |
