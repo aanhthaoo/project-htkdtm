@@ -22,7 +22,7 @@ afterEach(() => {
 it.each([
   { path: "/news", heading: "Tin tức liên quan chứng khoán", readyText: "Chưa có tin tức.", signedIn: false },
   { path: "/macro", heading: "Vĩ mô", readyText: "Chưa có dữ liệu chỉ số theo ngày.", signedIn: true },
-  { path: "/forecast", heading: "Dự báo dòng tiền ngành", readyText: "Không có dữ liệu", signedIn: true },
+  { path: "/forecast", heading: "Dự báo và khuyến nghị", readyText: "Không có dữ liệu dự báo cho tuần này.", signedIn: true },
 ])("hiện lưu ý đầu tư trong chân trang của $path", async ({ path, heading, readyText, signedIn }) => {
   window.history.replaceState(null, "", path);
   if (signedIn) tokenStore.set("token-thu");

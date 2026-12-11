@@ -8,11 +8,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.core.deps import InvestorUser, Pagination
+from app.core.deps import InvestorUser, Pagination, ServiceCall
 from app.core.dw import default_range
 from app.core.errors import ApiError
 from app.db import get_engine
-from app.schemas.common import DISCLAIMER, Page, StubFlag
+from app.schemas.common import Page
 
 router = APIRouter(tags=["TV2: Mã, theo dõi, cảnh báo, chatbot"])
 EntityType = Literal["STOCK", "SECTOR"]
@@ -113,6 +113,7 @@ def stock_prices(
     user: InvestorUser,
     date_from: Annotated[date | None, Query(alias="from")] = None,
     date_to: Annotated[date | None, Query(alias="to")] = None,
+    days: Annotated[int, Query(ge=1, le=1000)] = 90,
 ):
     """Lịch sử giá (đồng). Mặc định 90 ngày gần nhất."""
     sym = symbol.upper()
@@ -122,7 +123,7 @@ def stock_prices(
         ).first()
         if not exists:
             raise ApiError(404, "not_found", f"Không có mã {sym}")
-        d1, d2 = default_range(conn, date_from, date_to)
+        d1, d2 = default_range(conn, date_from, date_to, days=days)
         rows = conn.execute(
             text(
                 "SELECT p.trade_date AS date, p.open_price * 1000 AS open_vnd, p.high_price * 1000 AS high_vnd, "
@@ -145,6 +146,7 @@ class FlowPoint(BaseModel):
 
 class FlowSeries(BaseModel):
     symbol: str
+    granularity: Literal["day", "week"] = "day"
     items: list[FlowPoint]
 
 
@@ -155,6 +157,8 @@ def stock_flow(
     date_from: Annotated[date | None, Query(alias="from")] = None,
     date_to: Annotated[date | None, Query(alias="to")] = None,
     investor_type: Literal["FOREIGN", "PROP", "OTHER_DOMESTIC"] | None = None,
+    days: Annotated[int, Query(ge=1, le=1000)] = 90,
+    granularity: Literal["day", "week"] = "day",
 ):
     sym = symbol.upper()
     with get_engine().connect() as conn:
@@ -162,17 +166,27 @@ def stock_flow(
             text("SELECT 1 FROM dw.dim_stock WHERE symbol = :s"), {"s": sym}
         ).first():
             raise ApiError(404, "not_found", f"Không có mã {sym}")
-        d1, d2 = default_range(conn, date_from, date_to)
-        rows = conn.execute(
-            text(
+        d1, d2 = default_range(conn, date_from, date_to, days=days)
+        if granularity == "week":
+            sql = (
+                "SELECT week_start_date AS date, investor_type, "
+                "sum(buy_value_bn) AS buy_bn, sum(sell_value_bn) AS sell_bn, sum(net_value_bn) AS net_bn "
+                "FROM dw.ds_stock_flow_daily "
+                "WHERE symbol = :s AND trade_date BETWEEN :d1 AND :d2 "
+                "AND (CAST(:it AS text) IS NULL OR investor_type = :it) "
+                "GROUP BY week_start_date, investor_type "
+                "ORDER BY week_start_date, investor_type"
+            )
+        else:
+            sql = (
                 "SELECT trade_date AS date, investor_type, buy_value_bn AS buy_bn, sell_value_bn AS sell_bn, "
                 "net_value_bn AS net_bn FROM dw.ds_stock_flow_daily "
-                "WHERE symbol = :s AND trade_date BETWEEN :d1 AND :d2 AND (CAST(:it AS text) IS NULL OR investor_type = :it) "
+                "WHERE symbol = :s AND trade_date BETWEEN :d1 AND :d2 "
+                "AND (CAST(:it AS text) IS NULL OR investor_type = :it) "
                 "ORDER BY trade_date, investor_type"
-            ),
-            {"s": sym, "d1": d1, "d2": d2, "it": investor_type},
-        ).all()
-    return FlowSeries(symbol=sym, items=[FlowPoint(**r._mapping) for r in rows])
+            )
+        rows = conn.execute(text(sql), {"s": sym, "d1": d1, "d2": d2, "it": investor_type}).all()
+    return FlowSeries(symbol=sym, granularity=granularity, items=[FlowPoint(**r._mapping) for r in rows])
 
 
 # ---------------- Danh sách theo dõi ----------------
@@ -287,27 +301,132 @@ def unsubscribe_alert(sub_id: int, user: InvestorUser):
     return Response(status_code=204)
 
 
-# ---------------- Chatbot (stub) ----------------
-class ChatRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=2000)
+@router.get("/api/alerts/subscriptions", response_model=list[AlertSubscription])
+def list_alert_subscriptions(user: InvestorUser):
+    """Danh sách đăng ký cảnh báo của người dùng hiện tại (TV4 dùng cho trang Tài khoản)."""
+    with get_engine().connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT id, entity_type, entity_code, alert_type, channel, is_active "
+                "FROM app.alert_subscriptions WHERE user_id = :u ORDER BY id"
+            ),
+            {"u": user.id},
+        ).all()
+    return [AlertSubscription(**r._mapping) for r in rows]
 
 
-class ChatSource(BaseModel):
-    title: str
-    url: str | None = None
+# ---------------- Endpoint nội bộ cho n8n (TV5 workflow cảnh báo) ----------------
+
+class AlertTriggerItem(BaseModel):
+    alert_type: str
+    entity_type: str
+    entity_code: str
+    reason: str
+    facts: dict
 
 
-class ChatResponse(StubFlag):
-    answer: str
-    sources: list[ChatSource]
-    disclaimer: str = DISCLAIMER
+class AlertTriggersResponse(BaseModel):
+    date: date
+    items: list[AlertTriggerItem]
 
 
-@router.post("/api/chat", response_model=ChatResponse)
-def chat(body: ChatRequest, user: InvestorUser):
-    """STUB: chatbot LLM + RAG do TV2 hoàn thiện; schema đã chốt."""
-    return ChatResponse(
-        stub=True,
-        answer="Chatbot chưa được kích hoạt. Đây là câu trả lời mẫu đúng định dạng.",
-        sources=[ChatSource(title="Mẫu nguồn", url=None)],
-    )
+@router.get("/api/internal/alerts/triggers", response_model=AlertTriggersResponse, include_in_schema=False)
+def alert_triggers(
+    _: None = ServiceCall,
+    biz_date: Annotated[date | None, Query(alias="date")] = None,
+):
+    """Nội bộ (n8n): trả danh sách điều kiện cảnh báo đã kích hoạt cho ngày nghiệp vụ.
+    Điều kiện flow_reversal: ngành có signals chứa reversal_up/reversal_down.
+    Điều kiện negative_news: mã/ngành có avg sentiment ≤ -0.3 từ ≥ 5 bài trong phiên gần nhất.
+    Điều kiện weekly_digest: trả vào thứ Sáu cho mọi entity có đăng ký còn hiệu lực.
+    """
+    target = biz_date or date.today()
+    target_key = int(target.strftime("%Y%m%d"))
+    items: list[AlertTriggerItem] = []
+
+    with get_engine().connect() as conn:
+        # -- flow_reversal: từ fact_recommendation --
+        rows = conn.execute(
+            text(
+                """
+                SELECT s.icb_l2_code AS entity_code,
+                       r.signals,
+                       r.reason
+                FROM dw.fact_recommendation r
+                JOIN dw.dim_sector s USING (sector_key)
+                WHERE r.model_key = (
+                    SELECT model_key FROM dw.dim_model
+                    WHERE task = 'recommendation'
+                    ORDER BY trained_at DESC LIMIT 1
+                )
+                  AND r.week_start_date_key = (
+                    SELECT max(week_start_date_key)
+                    FROM dw.fact_recommendation
+                    WHERE week_start_date_key <= :dk
+                )
+                  AND (r.signals ILIKE '%reversal_up%' OR r.signals ILIKE '%reversal_down%')
+                """
+            ),
+            {"dk": target_key},
+        ).all()
+        for row in rows:
+            signals = [sig.strip() for sig in (row.signals or "").split(",") if sig.strip()]
+            direction = "reversal_up" if any("reversal_up" in s for s in signals) else "reversal_down"
+            items.append(
+                AlertTriggerItem(
+                    alert_type="flow_reversal",
+                    entity_type="SECTOR",
+                    entity_code=row.entity_code,
+                    reason=f"Tín hiệu đảo chiều dòng tiền: {direction}",
+                    facts={"signals": signals, "direction": direction},
+                )
+            )
+
+        # -- negative_news: avg sentiment ≤ -0.3 từ ≥ 5 bài phiên gần nhất --
+        rows = conn.execute(
+            text(
+                """
+                SELECT f.entity_type, f.entity_code, avg(f.sentiment_score) AS avg_score, count(*) AS cnt
+                FROM dw.fact_news_sentiment f
+                WHERE f.session_date_key = (
+                    SELECT max(session_date_key)
+                    FROM dw.fact_news_sentiment
+                    WHERE session_date_key <= :dk
+                )
+                GROUP BY f.entity_type, f.entity_code
+                HAVING count(*) >= 5 AND avg(f.sentiment_score) <= -0.3
+                """
+            ),
+            {"dk": target_key},
+        ).all()
+        for row in rows:
+            items.append(
+                AlertTriggerItem(
+                    alert_type="negative_news",
+                    entity_type=row.entity_type,
+                    entity_code=row.entity_code,
+                    reason=f"Cảm xúc tin tức tiêu cực trung bình: {row.avg_score:.2f} ({int(row.cnt)} bài)",
+                    facts={"avg_score": float(row.avg_score), "article_count": int(row.cnt)},
+                )
+            )
+
+        # -- weekly_digest: thứ Sáu, mọi entity có đăng ký --
+        if target.weekday() == 4:  # 4 = Friday
+            rows = conn.execute(
+                text(
+                    "SELECT DISTINCT entity_type, entity_code FROM app.alert_subscriptions "
+                    "WHERE alert_type = 'weekly_digest' AND is_active = true"
+                )
+            ).all()
+            for row in rows:
+                items.append(
+                    AlertTriggerItem(
+                        alert_type="weekly_digest",
+                        entity_type=row.entity_type,
+                        entity_code=row.entity_code,
+                        reason="Bản tin cuối tuần định kỳ",
+                        facts={},
+                    )
+                )
+
+    return AlertTriggersResponse(date=target, items=items)

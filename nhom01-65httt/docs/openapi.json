@@ -407,7 +407,6 @@
           },
           "stub": {
             "default": false,
-            "description": "true nếu đây là dữ liệu mẫu, không phải dữ liệu thật",
             "title": "Stub",
             "type": "boolean"
           }
@@ -955,6 +954,15 @@
       },
       "FlowSeries": {
         "properties": {
+          "granularity": {
+            "default": "day",
+            "enum": [
+              "day",
+              "week"
+            ],
+            "title": "Granularity",
+            "type": "string"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/FlowPoint"
@@ -3210,6 +3218,35 @@
       }
     },
     "/api/alerts/subscriptions": {
+      "get": {
+        "description": "Danh sách đăng ký cảnh báo của người dùng hiện tại (TV4 dùng cho trang Tài khoản).",
+        "operationId": "list_alert_subscriptions_api_alerts_subscriptions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AlertSubscription"
+                  },
+                  "title": "Response List Alert Subscriptions Api Alerts Subscriptions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Alert Subscriptions",
+        "tags": [
+          "TV2: Mã, theo dõi, cảnh báo, chatbot"
+        ]
+      },
       "post": {
         "operationId": "subscribe_alert_api_alerts_subscriptions_post",
         "requestBody": {
@@ -3498,7 +3535,6 @@
     },
     "/api/chat": {
       "post": {
-        "description": "STUB: chatbot LLM + RAG do TV2 hoàn thiện; schema đã chốt.",
         "operationId": "chat_api_chat_post",
         "requestBody": {
           "content": {
@@ -3539,7 +3575,7 @@
         ],
         "summary": "Chat",
         "tags": [
-          "TV2: Mã, theo dõi, cảnh báo, chatbot"
+          "TV2: Chatbot"
         ]
       }
     },
@@ -4326,7 +4362,7 @@
     },
     "/api/sectors/{icb_l2_code}": {
       "get": {
-        "description": "STUB: chi tiết ngành (dòng tiền, cảm xúc, top mã). TV3 hoàn thiện; schema đã chốt.",
+        "description": "Chi tiết một ngành ICB cấp 2.\n\n- `net_bn_by_week`: mua/bán ròng của nhóm `investor_type` (mặc định khối ngoại)\n  trong `weeks` tuần gần nhất có dữ liệu, cũ trước mới sau.\n- `sentiment_label`: nhãn cảm xúc tin của ngành trong tuần gần nhất có tin\n  (tin nhắc ngành hoặc nhắc mã thuộc ngành), None nếu ngành chưa có tin.\n- `top_stocks`: các mã có giá trị ròng lớn nhất về độ lớn (cả vào lẫn ra) trong\n  `top_weeks` tuần cuối của chuỗi trên; dấu của `net_bn` cho biết vào (+) hay ra (-).",
         "operationId": "sector_detail_api_sectors__icb_l2_code__get",
         "parameters": [
           {
@@ -4336,6 +4372,63 @@
             "schema": {
               "title": "Icb L2 Code",
               "type": "string"
+            }
+          },
+          {
+            "description": "Số tuần dòng tiền",
+            "in": "query",
+            "name": "weeks",
+            "required": false,
+            "schema": {
+              "default": 26,
+              "description": "Số tuần dòng tiền",
+              "maximum": 104,
+              "minimum": 4,
+              "title": "Weeks",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "investor_type",
+            "required": false,
+            "schema": {
+              "default": "FOREIGN",
+              "enum": [
+                "FOREIGN",
+                "PROP",
+                "OTHER_DOMESTIC"
+              ],
+              "title": "Investor Type",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Số tuần tính top mã",
+            "in": "query",
+            "name": "top_weeks",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "description": "Số tuần tính top mã",
+              "maximum": 26,
+              "minimum": 1,
+              "title": "Top Weeks",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Số mã trong top",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "description": "Số mã trong top",
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
             }
           }
         ],
@@ -4698,6 +4791,32 @@
               ],
               "title": "Investor Type"
             }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 90,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "granularity",
+            "required": false,
+            "schema": {
+              "default": "day",
+              "enum": [
+                "day",
+                "week"
+              ],
+              "title": "Granularity",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4779,6 +4898,18 @@
                 }
               ],
               "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 90,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
             }
           }
         ],

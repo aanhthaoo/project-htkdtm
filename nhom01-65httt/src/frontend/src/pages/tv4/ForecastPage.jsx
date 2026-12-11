@@ -8,7 +8,6 @@ import Spinner from "../../components/Spinner.jsx";
 import useApi from "../../components/useApi.js";
 import AccuracyChart from "./AccuracyChart.jsx";
 import RecommendationTable from "./RecommendationTable.jsx";
-import Disclaimer from "../../components/Disclaimer.jsx";
 
 const formatPercent = (value) =>
   value == null ? "—" : `${(value * 100).toFixed(2)}%`;
@@ -402,7 +401,6 @@ const isHistoricalForecast =
       )}
       <AccuracyChart />
       <RecommendationTable week={selectedWeek} />
-      <Disclaimer />
     </div>
   );
 }

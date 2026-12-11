@@ -22,6 +22,7 @@ from app.core.errors import install_error_handlers
 from app.core.security import hash_password
 from app.routers import core_admin_etl, core_auth, core_superset
 from app.routers.tv2 import admin as tv2_admin
+from app.routers.tv2 import chat as tv2_chat
 from app.routers.tv2 import stocks_watch as tv2_stocks
 from app.routers.tv3 import market_sectors as tv3_market
 from app.routers.tv4 import account as tv4_account
@@ -94,6 +95,7 @@ app.include_router(core_admin_etl.internal)
 app.include_router(core_admin_etl.ml)
 app.include_router(tv3_market.router)
 app.include_router(tv2_stocks.router)
+app.include_router(tv2_chat.router)
 app.include_router(tv2_admin.router)
 app.include_router(tv4_predictions.router)
 app.include_router(tv4_account.router)
