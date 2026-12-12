@@ -118,7 +118,7 @@ Mọi biến thể chênh nhau trong ±1,5 điểm, nằm trong nhiễu thống 
 - Đợt 1 (1.500 bài, phân tầng theo năm và nguồn): khớp 92,7% và Cohen kappa 0,887 với lượt gán lại độc lập 150 bài.
 - Đợt 2 (1.500 bài): 850 bài mô hình phân vân nhất (active learning) và 650 bài ngẫu nhiên, gồm 1.200 bài trước 2025 và 300 bài từ 2025 (nhóm này chỉ dùng cho mô hình cuối, không nằm trong tập kiểm tra). Khớp 91% và kappa 0,861 với lượt gán lại độc lập 100 bài (bài phân vân 94%, bài ngẫu nhiên 88%); khi cả hai lượt đều chắc, 64/64 bài khớp.
 - Tổng 2.952 bài dùng được (48 bài đợt 1 không còn trong kho sau khi siết quy tắc lọc tin). Phân bố đợt 2: trung lập 43%, tích cực 34%, tiêu cực 23%.
-Tập 390 bài của TV5 (`sentiment_validation_sample.csv`, cột `label_human`) vẫn để dành làm tập kiểm tra chuẩn của con người ở giai đoạn 2.
+Tập 390 bài của TV5 (`sentiment_validation_sample.csv`, cột `label_human`) không dùng để huấn luyện; đã gán đủ ở giai đoạn 2 và dùng làm tập kiểm tra chuẩn của con người (kết quả ở mục "Kiểm định trên nhãn người" bên dưới).
 
 **Đường cong học** (`docs/ml_thi_nghiem/cam_xuc_duong_cong_hoc.json`, TF-IDF, 352 bài kiểm tra): 275 nhãn 57,2%; 550 nhãn 60,1%; 825 nhãn 62,9%; 1.100 nhãn 64,2%. Còn dốc, nên bổ sung nhãn là đúng hướng.
 
@@ -156,7 +156,17 @@ Theo lớp (precision / recall): tiêu cực 0,67 / 0,74; trung lập 0,78 / **0
 
 Điểm cảm xúc có ý nghĩa thị trường cùng phiên (tin và giá phản ứng cùng lúc), yếu và không có ý nghĩa thống kê khi gộp từ phiên kế tiếp. **Mô hình mới khớp nhãn LLM tốt hơn nhưng không liên hệ với lợi suất thật tốt hơn mô hình cũ** (IC gộp cùng phiên 0,087 ở cả hai): chênh lệch nằm trong nhiễu. Vì vậy cải thiện accuracy trên nhãn chưa chứng minh cải thiện giá trị thực tế.
 
-**Giới hạn.** Nhãn do LLM gán; tập kiểm tra 352 bài nên sai số khoảng ±5 điểm; điểm cảm xúc là ở mức bài, không phân biệt từng mã trong cùng bài; chưa tinh chỉnh mô hình ngôn ngữ tiếng Việt (PhoBERT cần GPU); độ chính xác khoảng 70% nên chỉ dùng điểm trung bình trên nhiều bài, đừng kết luận từ một bài.
+**Kiểm định trên nhãn người** (giai đoạn 2; `python -m ml.sentiment_check --json`, kết quả ở `docs/ml_thi_nghiem/cam_xuc_nhan_nguoi.json`; nhãn ở `src/ml/labels/sentiment_human_labels.csv`). 390 bài gán mù, không AI gán thay, 0 lỗi định dạng; phân bố: tích cực 37,7%, trung lập 33,3%, tiêu cực 29,0%. Không bài nào trùng `article_id` với 3.000 bài nhãn huấn luyện, nên đây là tập kiểm tra độc lập. Mô hình chấm được **313/390 bài**; 77 bài còn lại không nhắc mã hay ngành nào nên không có điểm (cùng quy tắc với chấm toàn kho).
+
+| Trên 313 bài | Mô hình kết hợp | Đoán lớp phổ biến (tích cực) |
+|-|-|-|
+| Accuracy | **73,8%** (231/313; khoảng tin cậy Wilson 95% [68,7%; 78,4%]) | 40,3% |
+| F1 macro | 0,739 | - |
+| Cohen kappa | 0,607 | - |
+
+Theo lớp (precision / recall): tiêu cực 0,78 / 0,77; trung lập 0,62 / 0,76; tích cực 0,83 / **0,70**. Ma trận nhầm (hàng = người, cột = mô hình; tiêu cực, trung lập, tích cực): [[72, 14, 8], [12, 71, 10], [8, 30, 88]]. Lỗi lớn nhất là 30 bài người gán tích cực bị mô hình xếp trung lập. Khác với tập kiểm tra nhãn LLM (mô hình bỏ sót bài trung lập), trên nhãn người mô hình lại hơi thận trọng với bài tích cực. Con số 73,8% nằm trong khoảng sai số của 69,6% trên nhãn LLM, nên chỉ kết luận được: **trên nhãn người, mô hình không kém hơn số đã báo**, chưa đủ để nói tốt hơn. Chưa có lượt gán thứ hai độc lập trên tập này (cột `label_llm` trống), nên chưa đo được độ nhất quán giữa hai người gán.
+
+**Giới hạn.** Nhãn huấn luyện do LLM gán; tập kiểm tra 352 bài nên sai số khoảng ±5 điểm; điểm cảm xúc là ở mức bài, không phân biệt từng mã trong cùng bài; chưa tinh chỉnh mô hình ngôn ngữ tiếng Việt (PhoBERT cần GPU); độ chính xác khoảng 70% nên chỉ dùng điểm trung bình trên nhiều bài, đừng kết luận từ một bài.
 
 ## 5. Quy tắc khuyến nghị và backtest sơ bộ (N9)
 

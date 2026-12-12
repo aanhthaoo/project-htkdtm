@@ -1,0 +1,37 @@
+{
+ "n": 390,
+ "distribution": {
+  "positive": 0.377,
+  "neutral": 0.333,
+  "negative": 0.29
+ },
+ "articles_with_model_score": 313,
+ "human_vs_model": {
+  "n": 313,
+  "accuracy": 0.7380191693290735,
+  "f1_macro": 0.7385021819115257,
+  "cohen_kappa": 0.6067718706909759,
+  "confusion_matrix_rows_human_cols_other": [
+   [
+    72,
+    14,
+    8
+   ],
+   [
+    12,
+    71,
+    10
+   ],
+   [
+    8,
+    30,
+    88
+   ]
+  ],
+  "order": [
+   "negative",
+   "neutral",
+   "positive"
+  ]
+ }
+}
