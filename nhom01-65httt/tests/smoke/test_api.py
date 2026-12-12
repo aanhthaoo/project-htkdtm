@@ -558,6 +558,10 @@ def test_n8n_nhan_danh_sach_nguoi_dang_ky_canh_bao(client, investor):
     assert investor["email"] in [x["email"] for x in r["recipients"]] and r["count"] == len(
         r["recipients"]
     )
+    # gọi lại trong cùng ngày nghiệp vụ: người đã nhận bị bỏ qua (app.alert_log), không gửi trùng
+    again = client.post("/api/internal/alerts/dispatch", json=body, headers=service_headers()).json()
+    assert investor["email"] not in [x["email"] for x in again["recipients"]]
+    assert again["skipped"] >= 1
     other_type = dict(body, alert_type="negative_news")
     r2 = client.post(
         "/api/internal/alerts/dispatch", json=other_type, headers=service_headers()

@@ -92,7 +92,7 @@ Mọi gọi nội bộ gửi header `X-Service-Key` (`SERVICE_KEY` trong `.env`,
 
 | Hướng | Địa chỉ | Payload | Ghi chú |
 |-------|---------|---------|---------|
-| n8n → backend | `POST {BACKEND_URL}/api/internal/alerts/dispatch` | `{"alert_type": "flow_reversal\|negative_news\|weekly_digest", "entity_type": "STOCK\|SECTOR", "entity_code": "8300"}` | Trả `{count, recipients: [{user_id, email, full_name}]}` để n8n gửi email |
+| n8n → backend | `POST {BACKEND_URL}/api/internal/alerts/dispatch` | `{"alert_type": "flow_reversal\|negative_news\|weekly_digest", "entity_type": "STOCK\|SECTOR", "entity_code": "8300"}` | Trả `{count, recipients: [{user_id, email, full_name}], business_date, skipped}` để n8n gửi email. Trường tùy chọn `business_date` (mặc định hôm nay giờ Việt Nam): người đã nhận cùng loại + đối tượng trong ngày được ghi ở `app.alert_log` và bị bỏ qua (`skipped`), không gửi trùng |
 | n8n → backend | `POST {BACKEND_URL}/api/internal/etl/events` | `{"job": "rss", "status": "failed\|success", "message": "..."}` | Ghi một dòng vào nhật ký chạy ETL (trigger `n8n`) |
 | n8n/backend → bộ chạy ETL | `POST {ETL_RUNNER_URL}/jobs/{job}?trigger=n8n&requested_by=...` | không | `job` ∈ `rss`, `daily`, `news`, `dbt`, `quality`, `after_close`; trả 202 `{run_id}`; 409 nếu đang bận |
 | bên ngoài → n8n | `POST http://localhost:5678/webhook/etl-run` | `{"job": "after_close"}` | Chạy lại thủ công; lỗi thì n8n ghi nhật ký và trả 502 |

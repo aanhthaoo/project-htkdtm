@@ -4,7 +4,7 @@
 - Webhook nội bộ dùng khóa dịch vụ ở header X-Service-Key (không dùng JWT của người dùng).
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Literal
 
 import httpx
@@ -154,6 +154,8 @@ class AlertDispatchRequest(BaseModel):
     alert_type: Literal["flow_reversal", "negative_news", "weekly_digest"]
     entity_type: Literal["STOCK", "SECTOR"]
     entity_code: str
+    # Ngày nghiệp vụ dùng để chống gửi trùng; bỏ trống thì lấy hôm nay theo giờ Việt Nam
+    business_date: date | None = None
 
 
 class Recipient(BaseModel):
@@ -168,12 +170,25 @@ class AlertDispatchResponse(BaseModel):
     entity_code: str
     count: int
     recipients: list[Recipient]
+    business_date: date | None = None
+    skipped: int = 0  # số người đã nhận cùng loại + đối tượng trong ngày nghiệp vụ nên bị bỏ qua
+
+
+VN_TZ = timezone(timedelta(hours=7))  # Việt Nam không đổi giờ mùa hè
 
 
 @internal.post("/alerts/dispatch", response_model=AlertDispatchResponse, dependencies=[ServiceCall])
 def alerts_dispatch(body: AlertDispatchRequest):
-    """n8n gọi khi cần gửi cảnh báo: trả danh sách người dùng đã đăng ký nhận loại cảnh báo này cho mã/ngành này."""
-    with get_engine().connect() as conn:
+    """n8n gọi khi cần gửi cảnh báo: trả người dùng đã đăng ký loại cảnh báo này cho mã/ngành này
+    và **chưa nhận** cùng loại + đối tượng trong ngày nghiệp vụ.
+
+    Mỗi người được trả về được ghi vào `app.alert_log` (khóa duy nhất: loại, đối tượng, ngày, người dùng),
+    nên gọi lại trong cùng ngày không trả lại người đó (không gửi trùng email).
+    """
+    biz_date = body.business_date or datetime.now(VN_TZ).date()
+    recipients: list[Recipient] = []
+    skipped = 0
+    with get_engine().begin() as conn:
         rows = conn.execute(
             text(
                 "SELECT u.id AS user_id, u.email, u.full_name FROM app.alert_subscriptions s "
@@ -183,13 +198,28 @@ def alerts_dispatch(body: AlertDispatchRequest):
             ),
             {"t": body.alert_type, "et": body.entity_type, "ec": body.entity_code},
         ).all()
-    recipients = [Recipient(**r._mapping) for r in rows]
+        for r in rows:
+            inserted = conn.execute(
+                text(
+                    "INSERT INTO app.alert_log (alert_type, entity_type, entity_code, business_date, user_id) "
+                    "VALUES (:t, :et, :ec, :d, :u) "
+                    "ON CONFLICT (alert_type, entity_type, entity_code, business_date, user_id) DO NOTHING "
+                    "RETURNING id"
+                ),
+                {"t": body.alert_type, "et": body.entity_type, "ec": body.entity_code, "d": biz_date, "u": r.user_id},
+            ).first()
+            if inserted is None:
+                skipped += 1
+            else:
+                recipients.append(Recipient(**r._mapping))
     return AlertDispatchResponse(
         alert_type=body.alert_type,
         entity_type=body.entity_type,
         entity_code=body.entity_code,
         count=len(recipients),
         recipients=recipients,
+        business_date=biz_date,
+        skipped=skipped,
     )
 
 
