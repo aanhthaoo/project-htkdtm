@@ -1,0 +1,59 @@
+version: 2
+
+# Mô tả và test cho các dataset Superset thêm ở giai đoạn 2 (view đọc từ dw, không sửa marts).
+models:
+  - name: ds_macro_monthly
+    description: "Chỉ số vĩ mô tháng nhập tay (CPI_YOY, IIP_YOY, EXPORT_USD_BN, IMPORT_USD_BN), kèm ngày công bố thật."
+    columns:
+      - name: period_end
+        data_tests: [not_null]
+      - name: published_date
+        description: "Ngày công bố; luôn sau cuối kỳ (test manual_macro_published_after_period)."
+        data_tests: [not_null]
+      - name: indicator_code
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ["CPI_YOY", "IIP_YOY", "EXPORT_USD_BN", "IMPORT_USD_BN"]
+      - name: value
+        data_tests: [not_null]
+
+  - name: ds_individual_weekly
+    description: "Mua/bán nhà đầu tư cá nhân trong nước theo tuần, cạnh khối ngoại ròng và tổng giá trị giao dịch cùng tuần."
+    columns:
+      - name: week_start_date
+        data_tests: [not_null, unique]
+      - name: net_value_bn
+        data_tests: [not_null]
+
+  - name: ds_etf_monthly
+    description: "Dòng vốn ròng vào quỹ ETF theo tháng, cạnh khối ngoại ròng toàn thị trường cùng tháng."
+    columns:
+      - name: month_start_date
+        data_tests: [not_null]
+      - name: etf_name
+        data_tests: [not_null]
+
+  - name: ds_recommendation
+    description: "Khuyến nghị ngành theo tuần (lần chạy quy tắc mới nhất): hành động, độ chắc chắn, điểm, tín hiệu, lý do."
+    columns:
+      - name: week_start
+        data_tests: [not_null]
+      - name: icb_l2_code
+        data_tests: [not_null]
+      - name: action
+        data_tests:
+          - accepted_values:
+              values: ["increase", "decrease", "hold"]
+      - name: confidence
+        data_tests:
+          - accepted_values:
+              values: ["high", "medium", "low"]
+
+  - name: ds_prediction_accuracy
+    description: "Độ chính xác dự báo theo tuần cạnh mô hình cơ sở (cùng công thức /api/predictions/accuracy)."
+    columns:
+      - name: target_week_start
+        data_tests: [not_null, unique]
+      - name: accuracy
+        data_tests: [not_null]
