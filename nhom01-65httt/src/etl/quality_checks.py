@@ -47,12 +47,18 @@ def scalar(conn, sql: str, params=()):
 def check_reconciliation(conn) -> list[Result]:
     """Số liệu đi qua ETL không bị mất hoặc nhân đôi: raw -> stg -> dw."""
     out = []
+    # mỗi phiên lấy khối ngoại từ đúng một nguồn (stg_day_quality.foreign_source)
     raw_foreign = scalar(
         conn,
         """
-        SELECT sum(f.net_val) / 1e9 FROM raw.vnd_foreigns f
-        JOIN stg.stg_day_quality q ON q.trade_date = f.trade_date AND q.is_foreign_complete
-        JOIN stg.stg_stock_master m ON m.symbol = f.code
+        SELECT (
+            (SELECT coalesce(sum(f.net_val), 0) FROM raw.vnd_foreigns f
+             JOIN stg.stg_day_quality q ON q.trade_date = f.trade_date AND q.foreign_source = 'vndirect'
+             JOIN stg.stg_stock_master m ON m.symbol = f.code)
+          + (SELECT coalesce(sum(c.buy_val - c.sell_val), 0) FROM raw.vietcap_foreigns c
+             JOIN stg.stg_day_quality q ON q.trade_date = c.trade_date AND q.foreign_source = 'vietcap'
+             JOIN stg.stg_stock_master m ON m.symbol = c.symbol)
+        ) / 1e9
         """,
     )
     dw_foreign = scalar(
@@ -121,6 +127,36 @@ def check_index_cross_source(conn, cfg: dict) -> list[Result]:
                    {"stock_matched_bn": float(stock), "index_matched_bn": float(idx or 0)})
         )  # fmt: skip
     return out
+
+
+def check_foreign_cross_source(conn, cfg: dict) -> list[Result]:
+    """Đối chiếu khối ngoại Vietcap iQ (nguồn dự phòng) với VNDirect trên các phiên cả hai đều đủ.
+
+    So tổng giá trị mua + bán (gồm thỏa thuận) của các mã có ở cả hai nguồn, theo từng phiên. Nếu lệch
+    lớn thì không nên dùng Vietcap để bù phiên thiếu.
+    """
+    limit = cfg["cross_check"]["foreign_cross_source_max_rel_diff"]
+    min_active = cfg["latest_day"]["min_stocks_with_foreign_activity"]
+    rows = conn.execute(
+        """
+        SELECT v.trade_date, sum(v.buy_val + v.sell_val) / 1e9 AS vnd_bn,
+               sum(c.buy_val + c.sell_val) / 1e9 AS vietcap_bn
+        FROM raw.vnd_foreigns v
+        JOIN raw.vietcap_foreigns c ON c.symbol = v.code AND c.trade_date = v.trade_date
+        JOIN stg.stg_day_quality q ON q.trade_date = v.trade_date
+        WHERE q.foreign_source = 'vndirect' AND q.n_foreign_active_vietcap >= %s
+        GROUP BY 1 ORDER BY 1
+        """,
+        (min_active,),
+    ).fetchall()
+    diffs = [(d, abs(float(c) - float(v)) / float(v)) for d, v, c in rows if v]
+    worst = max((x for _, x in diffs), default=0.0)
+    return [
+        Result("foreign_cross_source", "stg", "vndirect+vietcap", "raw.vietcap_foreigns", "warning",
+               worst <= limit, worst, limit,
+               details={"days_compared": len(diffs),
+                        "worst_day": str(max(diffs, key=lambda t: t[1])[0]) if diffs else None})
+    ]  # fmt: skip
 
 
 def check_calendar(conn) -> list[Result]:
@@ -273,6 +309,7 @@ def run_all(conn) -> tuple[str, list[Result]]:
     ):
         results += fn(conn)
     results += check_index_cross_source(conn, cfg)
+    results += check_foreign_cross_source(conn, cfg)
     results += check_other_domestic(conn, cfg)
     results += check_price_completeness(conn, cfg)
     results += check_sector_coverage(conn)

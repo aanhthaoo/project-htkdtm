@@ -9,6 +9,8 @@ sources:
         description: Giá hằng ngày từ VNDirect (chỉ type = STOCK). Giá nghìn đồng, giá trị tiền bằng đồng
       - name: vnd_foreigns
         description: Giao dịch khối ngoại theo mã theo ngày từ VNDirect (gồm cả thỏa thuận), đơn vị đồng
+      - name: vietcap_foreigns
+        description: Khối ngoại theo mã theo ngày từ Vietcap iQ (gồm thỏa thuận như VNDirect), chỉ quanh các phiên VNDirect thiếu (nguồn dự phòng), đơn vị đồng
       - name: vnd_proprietary
         description: Giao dịch tự doanh theo mã theo ngày từ VNDirect, từ 17/05/2022, đơn vị đồng
       - name: vietcap_symbols

@@ -1,5 +1,7 @@
 {#- Dòng tiền theo mã, ngày, nhóm nhà đầu tư (đơn vị tỷ đồng). Chỉ gồm ngày khối ngoại "đủ".
     - FOREIGN, PROP: lấy từ VNDirect (gồm giao dịch thỏa thuận); chỉ lưu dòng có giao dịch (không có dòng = 0).
+      Phiên VNDirect thiếu khối ngoại thì lấy cả phiên từ Vietcap iQ (stg_day_quality.foreign_source), không trộn
+      hai nguồn trong một phiên.
     - OTHER_DOMESTIC: tổng giá trị giao dịch (khớp lệnh + thỏa thuận) - khối ngoại - tự doanh,
       tính cho mọi mã có giao dịch. Mỗi giao dịch có một bên mua và một bên bán nên
       tổng mua = tổng bán = tổng giá trị giao dịch.
@@ -16,11 +18,20 @@ px as (
 ),
 f as (
     select
-        code as symbol, trade_date,
-        buy_val / 1e9 as buy_value_bn, sell_val / 1e9 as sell_value_bn,
-        buy_vol as buy_volume, sell_vol as sell_volume
-    from {{ source('raw', 'vnd_foreigns') }}
-    where buy_val + sell_val > 0
+        v.code as symbol, v.trade_date,
+        v.buy_val / 1e9 as buy_value_bn, v.sell_val / 1e9 as sell_value_bn,
+        v.buy_vol as buy_volume, v.sell_vol as sell_volume
+    from {{ source('raw', 'vnd_foreigns') }} v
+    join {{ ref('stg_day_quality') }} q on q.trade_date = v.trade_date and q.foreign_source = 'vndirect'
+    where v.buy_val + v.sell_val > 0
+    union all
+    select
+        c.symbol, c.trade_date,
+        c.buy_val / 1e9, c.sell_val / 1e9,
+        c.buy_vol, c.sell_vol
+    from {{ source('raw', 'vietcap_foreigns') }} c
+    join {{ ref('stg_day_quality') }} q on q.trade_date = c.trade_date and q.foreign_source = 'vietcap'
+    where c.buy_val + c.sell_val > 0
 ),
 r as (
     select
