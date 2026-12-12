@@ -392,7 +392,7 @@ def test_tra_cuu_ma_va_gia(client, investor):
             ),
             {"d": prices[-1]["date"]},
         ).scalar_one()
-    assert prices[-1]["close_vnd"] == pytest.approx(close * 1000)
+    assert prices[-1]["close_vnd"] == pytest.approx(close)  # kho đã lưu đồng (stg_price_daily nhân 1.000)
 
 
 def test_top_mua_rong_sap_xep_dung_chieu(client, investor):

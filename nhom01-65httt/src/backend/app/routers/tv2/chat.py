@@ -81,7 +81,7 @@ def _stock_price(symbol: str) -> tuple[str, list[ChatSource], str]:
             FROM (SELECT d.symbol, d.name_vi, d.stock_key
                   FROM dw.dim_stock d WHERE d.security_type='STOCK' AND d.symbol=:s) d
             JOIN LATERAL (
-                SELECT close_price*1000 AS close_vnd, pct_change, trade_date
+                SELECT close_price AS close_vnd, pct_change, trade_date
                 FROM dw.fact_daily_price p WHERE p.stock_key=d.stock_key AND p.has_trading
                 ORDER BY trade_date DESC LIMIT 1
             ) p ON true

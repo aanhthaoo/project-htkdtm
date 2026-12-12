@@ -126,8 +126,8 @@ def stock_prices(
         d1, d2 = default_range(conn, date_from, date_to, days=days)
         rows = conn.execute(
             text(
-                "SELECT p.trade_date AS date, p.open_price * 1000 AS open_vnd, p.high_price * 1000 AS high_vnd, "
-                "p.low_price * 1000 AS low_vnd, p.close_price * 1000 AS close_vnd, p.pct_change, p.total_value_bn "
+                "SELECT p.trade_date AS date, p.open_price AS open_vnd, p.high_price AS high_vnd, "
+                "p.low_price AS low_vnd, p.close_price AS close_vnd, p.pct_change, p.total_value_bn "
                 "FROM dw.fact_daily_price p JOIN dw.dim_stock d USING (stock_key) "
                 "WHERE d.symbol = :s AND p.has_trading AND p.trade_date BETWEEN :d1 AND :d2 ORDER BY p.trade_date"
             ),

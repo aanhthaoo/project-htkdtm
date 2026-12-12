@@ -147,3 +147,16 @@ def test_chat_fallback_exception_and_refusal(monkeypatch):
     assert resp.stub is False
     assert "không phải khuyến nghị đầu tư" in resp.answer.lower()
 
+
+
+def test_stock_price_dung_don_vi_dong(monkeypatch):
+    # Kho lưu giá bằng đồng (stg_price_daily đã nhân 1.000); câu trả lời không được nhân thêm
+    row = SimpleNamespace(name_vi="Vinamilk", close_vnd=54000.0, pct_change=2.86, trade_date=date(2026, 11, 30))
+    engine, conn = _mock_engine(first_row=row)
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+
+    answer, sources, qname = chat_mod._stock_price("VNM")
+    assert qname == "stock_price"
+    assert "54,000 đồng" in answer and "54,000,000" not in answer
+    sql = str(conn.execute.call_args[0][0])
+    assert "*1000" not in sql.replace(" ", "")

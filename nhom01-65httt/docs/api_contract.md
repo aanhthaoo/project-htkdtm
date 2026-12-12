@@ -9,7 +9,7 @@ Nguồn chính xác nhất là **`docs/openapi.json`** (39 đường dẫn, sinh
 | Giao thức | REST, JSON, UTF-8. Tiền tố `/api` cho website; `/ml` cho API mô hình (nội bộ) |
 | Đặt tên | Trường `snake_case`; đường dẫn chữ thường |
 | Ngày giờ | Ngày `YYYY-MM-DD`; thời điểm ISO 8601 có múi giờ |
-| Đơn vị | Tiền **tỷ đồng**, hậu tố `_bn`; giá cổ phiếu **đồng**, hậu tố `_vnd` (kho lưu nghìn đồng, API nhân 1.000) |
+| Đơn vị | Tiền **tỷ đồng**, hậu tố `_bn`; giá cổ phiếu **đồng**, hậu tố `_vnd` (nguồn VNDirect tính nghìn đồng, `stg_price_daily` nhân 1.000 khi nạp nên kho và API đều là đồng) |
 | Xác thực | `Authorization: Bearer <JWT>`. Token HS256, mặc định hiệu lực 60 phút (`JWT_TTL_MINUTES`) |
 | Vai trò | `guest` (không token) < `investor` < `admin`. Vai trò lấy từ cơ sở dữ liệu, **không tin** vai trò ghi trong token |
 | Phân trang | `?page=1&page_size=20` (tối đa 100); trả `{items, page, page_size, total}` |
