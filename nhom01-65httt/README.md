@@ -93,6 +93,17 @@ pytest -m smoke tests/smoke/test_superset.py       # mỗi metric phải khớp 
 ```
 Danh sách dataset, metric, bộ lọc dùng chung: `docs/superset_dataset_metric.md`. Định nghĩa gốc: `src/superset/spec.py`.
 
+Dựng đủ 6 dashboard (máy mới hoặc sau khi mất volume Superset), từ thư mục nhom01-65httt/:
+```bash
+python src/superset/provision.py      # lần 1: kết nối BI_DW (uuid cố định, trùng zip), dataset, biểu đồ khai báo bằng mã;
+                                      #        dashboard có biểu đồ dựng tay sẽ "BỎ QUA" vì chưa nạp zip
+docker cp src/superset/dashboards/overview.zip htkdtm_nhom01-superset-1:/tmp/overview.zip
+docker exec htkdtm_nhom01-superset-1 superset import-dashboards -p /tmp/overview.zip -u <SUPERSET_ADMIN_USER>
+#   lặp lại cho sector-rotation, investors, flow-sentiment, forecast, macro
+python src/superset/provision.py      # lần 2: gắn biểu đồ mới, dựng dashboard macro, bật nhúng cả 6
+```
+Xuất lại sau khi sửa trên giao diện: `GET /api/v1/dashboard/export/?q=!(<id>)` (hoặc nút Export) rồi ghi đè `src/superset/dashboards/<slug>.zip`. Unit test `test_zip_dashboard_dung_uuid_ket_noi_co_dinh` chặn zip có uuid kết nối khác `spec.DATABASE_UUID` (zip như vậy không nạp được trên máy khác).
+
 ### 3.5c. Website, phân quyền, n8n
 ```bash
 docker compose up -d --build                   # thêm JWT_SECRET, SERVICE_KEY, APP_ADMIN_* vào .env trước (xem .env.example)

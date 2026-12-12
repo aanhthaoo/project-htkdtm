@@ -55,3 +55,18 @@ def test_bieu_do_dung_bang_ma_hop_le_va_dashboard_vi_mo_du_tu_ma():
     assert set(macro.chart_names) <= set(names)
     slugs = [d.slug for d in spec.DASHBOARDS]
     assert {"overview", "sector-rotation", "investors", "flow-sentiment", "forecast", "macro"} <= set(slugs)
+
+
+def test_zip_dashboard_dung_uuid_ket_noi_co_dinh():
+    """Zip chỉ nạp được khi uuid kết nối trong zip trùng uuid mà provision.py tạo."""
+    import zipfile
+
+    zips = sorted((ROOT / "src" / "superset" / "dashboards").glob("*.zip"))
+    assert zips
+    for z in zips:
+        with zipfile.ZipFile(z) as f:
+            dbs = [n for n in f.namelist() if "/databases/" in n]
+            assert dbs, z.name
+            for n in dbs:
+                text = f.read(n).decode("utf-8")
+                assert f"uuid: {spec.DATABASE_UUID}" in text, f"{z.name}: {n} lệch uuid kết nối"

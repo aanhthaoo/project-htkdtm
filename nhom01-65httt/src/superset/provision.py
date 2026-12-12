@@ -70,6 +70,7 @@ class Superset:
             "allow_dml": False,
             "allow_ctas": False,
             "allow_cvas": False,
+            "uuid": spec.DATABASE_UUID,
         }
         if existing:
             self.call("PUT", f"database/{existing['id']}", json=payload)
@@ -164,6 +165,10 @@ class Superset:
         return self.call("POST", "chart/", json=payload)["id"]
 
     # ---- dashboard và nhúng ----
+    def missing_charts(self, dash: spec.DashboardSpec) -> list[str]:
+        """Biểu đồ của dashboard chưa có trong Superset (biểu đồ dựng tay nằm trong zip dashboards/)."""
+        return [n for n in dash.chart_names if not self.find("chart", "slice_name", n)]
+
     def ensure_dashboard(self, dash: spec.DashboardSpec) -> tuple[int, str]:
         """Tạo (hoặc cập nhật) dashboard, gắn biểu đồ, bật nhúng. Trả (id dashboard, uuid nhúng)."""
         existing = self.find("dashboard", "slug", dash.slug)
@@ -287,9 +292,22 @@ def main() -> int:
         for c in spec.CHARTS:
             chart_id = sup.upsert_chart(ds_ids[c.table], spec.BY_TABLE[c.table], c.name, c.viz, c.params)
             print(f"  biểu đồ {c.name}: id {chart_id}")
+        skipped = []
         for dash in spec.DASHBOARDS:
+            # kiểm tra trước khi tạo, để lần chạy đầu (chưa nạp zip) không để lại dashboard rỗng
+            # chiếm slug và làm hỏng bước import zip
+            missing = sup.missing_charts(dash)
+            if missing:
+                skipped.append(dash.slug)
+                print(f"  BỎ QUA dashboard {dash.slug}: thiếu {len(missing)} biểu đồ (vd. {missing[0]})")
+                continue
             dash_id, uuid = sup.ensure_dashboard(dash)
             print(f"  dashboard {dash.slug}: id {dash_id}, nhúng {uuid}")
+        if skipped:
+            print(
+                f"Còn {len(skipped)} dashboard chưa dựng ({', '.join(skipped)}): nạp zip trong "
+                "src/superset/dashboards/ (superset import-dashboards) rồi chạy lại provision.py."
+            )
     print("Xong.")
     return 0
 

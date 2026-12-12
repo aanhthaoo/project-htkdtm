@@ -7,6 +7,9 @@ Mọi dataset là bảng/view trong schema `dw` (do dbt dựng ở src/dbt_dw/mo
 from dataclasses import dataclass, field
 
 DATABASE_NAME = "BI_DW"
+# uuid cố định của kết nối, trùng với databases/BI_DW.yaml trong các zip ở dashboards/. Zip chỉ chứa
+# mật khẩu đã che, Superset chỉ nhận khi uuid trùng kết nối đã có; uuid ngẫu nhiên thì không nạp được zip.
+DATABASE_UUID = "ba86d38a-36aa-4aba-bb4d-9b909f1b6eba"
 SCHEMA = "dw"
 
 
