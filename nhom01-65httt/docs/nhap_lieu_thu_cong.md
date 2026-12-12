@@ -18,10 +18,10 @@ Các tệp mẫu trong src/ingestion/templates/ được giữ nguyên để ph�
 
 | Chỉ tiêu | Nguồn | Ngày truy cập |
 |---|---|---|
-| CPI | Báo cáo kinh tế – xã hội của Cục Thống kê | Bổ sung theo ngày truy cập thực tế |
-| IIP | Báo cáo kinh tế – xã hội của Cục Thống kê | Bổ sung theo ngày truy cập thực tế |
-| Xuất khẩu | Báo cáo kinh tế – xã hội của Cục Thống kê | Bổ sung theo ngày truy cập thực tế |
-| Nhập khẩu | Báo cáo kinh tế – xã hội của Cục Thống kê | Bổ sung theo ngày truy cập thực tế |
+| CPI | Báo cáo kinh tế – xã hội của Cục Thống kê | Đủ 09/2020–11/2026 (mục 8) |
+| IIP | Báo cáo kinh tế – xã hội và bài Chỉ số sản xuất công nghiệp của Cục Thống kê | 59/75 tháng (mục 8) |
+| Xuất khẩu | Báo cáo kinh tế – xã hội của Cục Thống kê | Đủ 09/2020–11/2026 (mục 8) |
+| Nhập khẩu | Báo cáo kinh tế – xã hội của Cục Thống kê | Đủ 09/2020–11/2026 (mục 8) |
 | Nhà đầu tư cá nhân | Báo cáo giao dịch theo tuần | Chờ đối chiếu |
 | ETF | Báo cáo dòng vốn ETF | Chờ đối chiếu |
 
@@ -166,6 +166,31 @@ Kết quả truy vấn `COUNT(*)` trực tiếp trên PostgreSQL, database `bi_d
 - Toàn bộ 7 model dbt được lựa chọn thực thi thành công và 11/11 data test đạt yêu cầu, không phát sinh lỗi hoặc cảnh báo.
 - Dữ liệu đã được đưa vào DW để phục vụ các chức năng phân tích và dự báo của hệ thống.
 
-## 8. Hạn chế
+## 8. Bổ sung vĩ mô 09/2020–11/2026 (13/12/2026)
 
-Dữ liệu lịch sử chưa đầy đủ. Tiếp tục bổ sung từ các nguồn đã xác minh và thông báo cho TV1, TV3, TV5 sau khi hoàn thành nạp và kiểm thử dữ liệu.
+`macro_monthly.csv` nay có 284 dòng: giữ nguyên 26 dòng ở trên, thêm 258 dòng.
+
+**Cách lấy số**
+- Nguồn: báo cáo tình hình kinh tế – xã hội hằng tháng của NSO (75 tháng liên tục). Mỗi số lấy từ báo cáo của chính tháng đó, tức số công bố lần đầu, không dùng số đã điều chỉnh về sau.
+- Số được trích bằng công cụ: tìm câu nhắc đúng chỉ tiêu và đúng tháng trong toàn văn báo cáo. Mỗi dòng kèm đường dẫn nguồn. Câu gốc của từng số được lưu riêng để người kiểm đối chiếu. Không có câu khớp thì để trống, không suy ra.
+- `published_date` là ngày NSO đăng bài. Đến 07/2024, NSO đăng báo cáo vào ngày 29 của chính tháng (số ước tính), nên `published_date` đặt bằng ngày cuối tháng và ngày đăng thật ghi ở cột `note`.
+- IIP tháng cuối quý (3, 6, 9, 12) không có trong báo cáo quý, vì báo cáo quý chỉ ghi IIP của cả quý. 10 tháng loại này lấy từ bài "Chỉ số sản xuất công nghiệp tháng X" của NSO, cột `source` trỏ tới bài đó.
+
+**Kiểm tra**
+- Cả 26 dòng nhập tay trước đó khớp đúng với số trích được.
+- Người kiểm đối chiếu với báo cáo gốc 26 dòng (10% phần thêm mới, chọn ngẫu nhiên theo từng chỉ tiêu): đúng 26/26.
+- Giá trị nằm trong khoảng hợp lý. Các bước nhảy lớn giữa hai tháng liền nhau rơi vào tháng Tết.
+- Có 2 ô bài NSO viết không rõ tháng: IIP 09/2026 (bài ghi nhầm "tháng Sáu") và IIP 11/2026. Cả hai trùng với số đã nhập tay trước đó.
+- `load-csv macro --dry-run`: hợp lệ 284 dòng. Sau khi nạp: `raw.manual_macro_monthly`, `stg.stg_macro_manual` và `dw.ds_macro_monthly` đều có 284 dòng. `dbt build --select "source:raw.manual_macro_monthly+"`: PASS 14/14.
+
+| Chỉ tiêu | Số tháng có số / 75 | Thiếu |
+|---|:---:|---|
+| CPI_YOY | 75 | |
+| EXPORT_USD_BN | 75 | |
+| IMPORT_USD_BN | 75 | |
+| IIP_YOY | 59 | 16 tháng cuối quý NSO không công bố IIP tháng: 09/2020, 12/2020, 03–12/2021 (4 tháng), 03, 06, 12/2022, 03, 09, 12/2023, 03/2024, 03, 06, 09/2025 |
+
+## 9. Hạn chế
+
+- Vĩ mô: 16 ô IIP để trống như bảng trên, không nội suy.
+- Nhà đầu tư cá nhân và ETF: dữ liệu lịch sử chưa đầy đủ. Tiếp tục bổ sung từ các nguồn đã xác minh và thông báo cho TV1, TV3, TV5 sau khi hoàn thành nạp và kiểm thử dữ liệu.
