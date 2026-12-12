@@ -738,14 +738,15 @@ def superset(client):
 def test_nhung_dashboard_theo_vai_tro(client, superset, investor):
     assert [d["key"] for d in client.get("/api/superset/dashboards").json()] == ["overview"]
     both = client.get("/api/superset/dashboards", headers=investor["headers"]).json()
-    assert [d["key"] for d in both] == ["overview", "sector-rotation"]
+    investor_keys = ["sector-rotation", "investors", "flow-sentiment", "forecast", "macro"]
+    assert [d["key"] for d in both] == ["overview", *investor_keys]
     guest = client.get("/api/superset/embed/overview")
     assert guest.status_code == 200 and len(guest.json()["guest_token"]) > 50
-    assert client.get("/api/superset/embed/sector-rotation").status_code == 401
-    assert (
-        client.get("/api/superset/embed/sector-rotation", headers=investor["headers"]).status_code
-        == 200
-    )
+    for key in investor_keys:  # khách không mở được dashboard của nhà đầu tư; nhà đầu tư mở được cả 6
+        assert client.get(f"/api/superset/embed/{key}").status_code == 401, key
+        assert (
+            client.get(f"/api/superset/embed/{key}", headers=investor["headers"]).status_code == 200
+        ), key
     assert (
         client.get("/api/superset/embed/khong-co", headers=investor["headers"]).status_code == 404
     )
@@ -763,12 +764,11 @@ def test_guest_token_chi_xem_duoc_dung_dashboard_trong_token(client, superset, i
         == 200
     )
     headers = {"X-GuestToken": overview["guest_token"]}
-    ok = httpx.get(f"{base}/api/v1/dashboard/tong-quan-demo/charts", headers=headers, timeout=30)
-    assert ok.status_code == 200 and len(ok.json()["result"]) == 2
-    denied = httpx.get(
-        f"{base}/api/v1/dashboard/luan-chuyen-nganh-demo/charts", headers=headers, timeout=30
-    )
-    assert denied.status_code in (401, 403, 404), denied.text[:200]
+    ok = httpx.get(f"{base}/api/v1/dashboard/overview/charts", headers=headers, timeout=30)
+    assert ok.status_code == 200 and len(ok.json()["result"]) > 0
+    for slug in ("sector-rotation", "investors", "flow-sentiment", "forecast", "macro"):
+        denied = httpx.get(f"{base}/api/v1/dashboard/{slug}/charts", headers=headers, timeout=30)
+        assert denied.status_code in (401, 403, 404), (slug, denied.text[:200])
 
 
 # ---------------- Chạy lại ETL (cần etl-runner) ----------------

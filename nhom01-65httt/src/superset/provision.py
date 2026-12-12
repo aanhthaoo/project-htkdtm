@@ -128,6 +128,10 @@ class Superset:
         if not ds.test_chart:
             return None
         name, viz, extra = ds.test_chart
+        return self.upsert_chart(ds_id, ds, name, viz, extra)
+
+    def upsert_chart(self, ds_id: int, ds: spec.Dataset, name: str, viz: str, extra: dict) -> int:
+        """Tạo hoặc cập nhật biểu đồ theo tên (biểu đồ thử của dataset hoặc biểu đồ trong spec.CHARTS)."""
         extra = dict(extra)
         sql_filter = extra.pop("adhoc_filters_sql", None)
         params = {
@@ -172,8 +176,14 @@ class Superset:
         for name in dash.chart_names:
             chart = self.find("chart", "slice_name", name)
             if not chart:
-                raise RuntimeError(f"Chưa có biểu đồ {name}; chạy provision không kèm --no-charts")
-            self.call("PUT", f"chart/{chart['id']}", json={"dashboards": [dash_id]})
+                raise RuntimeError(
+                    f"Chưa có biểu đồ {name}; chạy provision không kèm --no-charts, "
+                    "hoặc nạp zip trong src/superset/dashboards/ trước"
+                )
+            # giữ các dashboard đã gắn (biểu đồ dùng chung nhiều dashboard), chỉ thêm dashboard này
+            current = self.call("GET", f"chart/{chart['id']}")["result"].get("dashboards", [])
+            ids = sorted({d["id"] for d in current} | {dash_id})
+            self.call("PUT", f"chart/{chart['id']}", json={"dashboards": ids})
         embedded = self.s.get(f"{self.base}/api/v1/dashboard/{dash_id}/embedded", timeout=60)
         if embedded.status_code == 200:
             return dash_id, embedded.json()["result"]["uuid"]
@@ -265,13 +275,18 @@ def main() -> int:
     uri = f"postgresql+psycopg2://bi_readonly:{os.environ['BI_READONLY_PASSWORD']}@postgres:5432/bi_dw"
     db_id = sup.ensure_database(uri)
     print(f"Kết nối {spec.DATABASE_NAME}: id {db_id}")
+    ds_ids: dict[str, int] = {}
     for ds in spec.DATASETS:
         ds_id = sup.ensure_dataset(db_id, ds)
+        ds_ids[ds.table] = ds_id
         chart_id = sup.ensure_chart(ds_id, ds) if charts else None
         print(
             f"  dataset {ds.table}: id {ds_id}, {len(ds.metrics)} metric, biểu đồ thử: {chart_id}"
         )
     if charts:
+        for c in spec.CHARTS:
+            chart_id = sup.upsert_chart(ds_ids[c.table], spec.BY_TABLE[c.table], c.name, c.viz, c.params)
+            print(f"  biểu đồ {c.name}: id {chart_id}")
         for dash in spec.DASHBOARDS:
             dash_id, uuid = sup.ensure_dashboard(dash)
             print(f"  dashboard {dash.slug}: id {dash_id}, nhúng {uuid}")

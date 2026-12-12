@@ -359,9 +359,229 @@ DATASETS: list[Dataset] = [
             {"metrics": ["accuracy"], "groupby": [], "time_grain_sqla": "P3M"},
         ),
     ),
+    # ---- Giai đoạn 2 (TV3): số liệu tháng/tuần nhập tay và khuyến nghị ----
+    Dataset(
+        table="ds_macro_monthly",
+        description=(
+            "Chỉ số vĩ mô tháng nhập tay (CPI, SXCN so với cùng kỳ; xuất, nhập khẩu tỷ USD), kèm ngày công bố thật. "
+            "Số liệu chỉ được biết từ published_date, không đọc như có từ cuối kỳ."
+        ),
+        main_dttm_col="period_end",
+        metrics=[
+            Metric("value", "MAX(value)", "Giá trị", "Dùng khi lọc một chỉ số", ",.2f"),
+            Metric("n_periods", "COUNT(*)", "Số kỳ có số liệu", "", ",d"),
+        ],
+        test_chart=(
+            "[Thử] Số kỳ vĩ mô tháng đã nhập theo chỉ số",
+            "table",
+            {"metrics": ["n_periods"], "groupby": ["indicator_name"]},
+        ),
+    ),
+    Dataset(
+        table="ds_individual_weekly",
+        description=(
+            "Mua/bán nhà đầu tư cá nhân trong nước theo tuần (nhập tay từ báo cáo tuần, chỉ các tuần có số liệu thật), "
+            "cạnh khối ngoại ròng và tổng giá trị giao dịch cùng tuần trong kho."
+        ),
+        main_dttm_col="week_start_date",
+        metrics=[
+            Metric("net_value_bn", "SUM(net_value_bn)", "Cá nhân mua/bán ròng (tỷ đồng)", "", BN),
+            Metric("foreign_net_bn", "SUM(foreign_net_bn)", "Khối ngoại ròng cùng tuần (tỷ đồng)", "", BN),
+            Metric(
+                "individual_share",
+                "AVG(individual_share)",
+                "Tỷ trọng giao dịch của cá nhân",
+                "(mua + bán) / (2 × tổng giá trị giao dịch cổ phiếu cùng tuần)",
+                ",.1%",
+            ),
+        ],
+        test_chart=(
+            "[Thử] Cá nhân mua/bán ròng theo tuần",
+            "echarts_timeseries_bar",
+            {"metrics": ["net_value_bn"], "groupby": [], "time_grain_sqla": "P1W"},
+        ),
+    ),
+    Dataset(
+        table="ds_etf_monthly",
+        description="Dòng vốn ròng vào quỹ ETF theo tháng (nhập tay từ báo cáo quỹ), cạnh khối ngoại ròng toàn thị trường.",
+        main_dttm_col="month_start_date",
+        metrics=[
+            Metric("net_flow_bn", "SUM(net_flow_bn)", "Dòng vốn ETF ròng (tỷ đồng)", "", BN),
+            Metric(
+                "market_foreign_net_bn",
+                "MAX(market_foreign_net_bn)",
+                "Khối ngoại ròng toàn thị trường (tỷ đồng)",
+                "Một giá trị mỗi tháng; dùng MAX để không cộng lặp theo quỹ",
+                BN,
+            ),
+        ],
+        test_chart=(
+            "[Thử] Dòng vốn ETF ròng theo tháng",
+            "echarts_timeseries_bar",
+            {"metrics": ["net_flow_bn"], "groupby": [], "time_grain_sqla": "P1M"},
+        ),
+    ),
+    Dataset(
+        table="ds_recommendation",
+        description=(
+            "Khuyến nghị tăng/giảm/giữ tỷ trọng ngành theo tuần (quy tắc cố định, docs/ml_ket_qua.md mục 5; "
+            "lần chạy mới nhất). Không phải lời khuyên đầu tư."
+        ),
+        main_dttm_col="week_start",
+        metrics=[
+            Metric("n_sectors", "COUNT(*)", "Số ngành", "", ",d"),
+            Metric("avg_score", "AVG(score)", "Điểm trung bình", "", ",.2f"),
+            Metric("n_reversal", "SUM(has_reversal)", "Số ngành có tín hiệu đảo chiều", "", ",d"),
+            Metric("n_mismatch", "SUM(has_mismatch)", "Số ngành lệch pha tin và dòng tiền", "", ",d"),
+        ],
+        test_chart=(
+            "[Thử] Số ngành theo hành động khuyến nghị",
+            "table",
+            {"metrics": ["n_sectors"], "groupby": ["action_vi"]},
+        ),
+    ),
+    Dataset(
+        table="ds_prediction_accuracy",
+        description=(
+            "Độ chính xác dự báo chiều dòng tiền theo tuần, cạnh mô hình cơ sở \"tuần sau giống tuần này\" "
+            "(cùng công thức /api/predictions/accuracy)."
+        ),
+        main_dttm_col="target_week_start",
+        metrics=[
+            Metric(
+                "accuracy",
+                "SUM(accuracy * n_sectors) / NULLIF(SUM(n_sectors), 0)",
+                "Độ chính xác mô hình",
+                "Có trọng số theo số ngành",
+                ",.1%",
+            ),
+            Metric(
+                "baseline_accuracy",
+                "SUM(baseline_accuracy * n_baseline) / NULLIF(SUM(n_baseline), 0)",
+                "Độ chính xác mô hình cơ sở",
+                "Tuần sau giống tuần này; có trọng số theo số ngành có tuần trước",
+                ",.1%",
+            ),
+        ],
+        test_chart=(
+            "[Thử] Độ chính xác dự báo và mô hình cơ sở theo quý",
+            "echarts_timeseries_line",
+            {"metrics": ["accuracy", "baseline_accuracy"], "groupby": [], "time_grain_sqla": "P3M"},
+        ),
+    ),
 ]
 
 BY_TABLE = {d.table: d for d in DATASETS}
+
+
+@dataclass(frozen=True)
+class ChartSpec:
+    """Biểu đồ dựng bằng mã (provision.py tạo/cập nhật theo tên), để dashboard dựng lại được từ đầu
+    mà không phụ thuộc thao tác tay trong giao diện Superset."""
+
+    name: str
+    table: str
+    viz: str
+    params: dict
+
+
+_MONTHLY_TABLE_COLS = ["period_end", "indicator_name", "value", "unit", "published_date"]
+
+CHARTS: list[ChartSpec] = [
+    # ---- Vĩ mô và khối ngoại ----
+    ChartSpec(
+        "Chỉ số quốc tế: thay đổi so với kỳ trước (%)",
+        "ds_macro_daily",
+        "echarts_timeseries_line",
+        {"metrics": ["pct_change_prev"], "groupby": ["indicator_name"], "time_grain_sqla": "P1W"},
+    ),
+    ChartSpec(
+        "Tỷ giá USD/VND theo ngày",
+        "ds_macro_daily",
+        "echarts_timeseries_line",
+        {"metrics": ["value"], "groupby": [], "adhoc_filters_sql": "indicator_code = 'USDVND'"},
+    ),
+    ChartSpec(
+        "Khối ngoại mua/bán ròng theo tuần",
+        "ds_market_flow_series",
+        "echarts_timeseries_bar",
+        {
+            "metrics": ["net_value_bn"],
+            "groupby": [],
+            "time_grain_sqla": "P1W",
+            "adhoc_filters_sql": "investor_type = 'FOREIGN'",
+        },
+    ),
+    ChartSpec(
+        "CPI và sản xuất công nghiệp so với cùng kỳ (%)",
+        "ds_macro_monthly",
+        "echarts_timeseries_line",
+        {
+            "metrics": ["value"],
+            "groupby": ["indicator_name"],
+            "time_grain_sqla": "P1M",
+            "adhoc_filters_sql": "indicator_code IN ('CPI_YOY', 'IIP_YOY')",
+        },
+    ),
+    ChartSpec(
+        "Kim ngạch xuất khẩu và nhập khẩu (tỷ USD)",
+        "ds_macro_monthly",
+        "echarts_timeseries_bar",
+        {
+            "metrics": ["value"],
+            "groupby": ["indicator_name"],
+            "time_grain_sqla": "P1M",
+            "adhoc_filters_sql": "indicator_code IN ('EXPORT_USD_BN', 'IMPORT_USD_BN')",
+        },
+    ),
+    ChartSpec(
+        "Số liệu vĩ mô tháng kèm ngày công bố",
+        "ds_macro_monthly",
+        "table",
+        {
+            "query_mode": "raw",
+            "all_columns": _MONTHLY_TABLE_COLS,
+            "order_by_cols": ['["period_end", false]'],
+            "row_limit": 500,
+        },
+    ),
+    ChartSpec(
+        "Dòng vốn ETF ròng theo tháng",
+        "ds_etf_monthly",
+        "echarts_timeseries_bar",
+        {"metrics": ["net_flow_bn"], "groupby": ["etf_name"], "time_grain_sqla": "P1M"},
+    ),
+    ChartSpec(
+        "Nhà đầu tư cá nhân và khối ngoại mua/bán ròng theo tuần",
+        "ds_individual_weekly",
+        "echarts_timeseries_bar",
+        {"metrics": ["net_value_bn", "foreign_net_bn"], "groupby": [], "time_grain_sqla": "P1W"},
+    ),
+    # ---- Dự báo và khuyến nghị: bổ sung mô hình cơ sở và khuyến nghị (R7) ----
+    ChartSpec(
+        "Độ chính xác dự báo cạnh mô hình cơ sở theo tháng",
+        "ds_prediction_accuracy",
+        "echarts_timeseries_line",
+        {"metrics": ["accuracy", "baseline_accuracy"], "groupby": [], "time_grain_sqla": "P1M"},
+    ),
+    ChartSpec(
+        "Khuyến nghị ngành theo tuần",
+        "ds_recommendation",
+        "table",
+        {
+            "query_mode": "raw",
+            "all_columns": ["week_start", "icb_l2_name_vi", "action_vi", "confidence", "score", "reason"],
+            "order_by_cols": ['["week_start", false]', '["score", false]'],
+            "row_limit": 200,
+        },
+    ),
+    ChartSpec(
+        "Số ngành có tín hiệu đảo chiều và lệch pha theo tuần",
+        "ds_recommendation",
+        "echarts_timeseries_bar",
+        {"metrics": ["n_reversal", "n_mismatch"], "groupby": [], "time_grain_sqla": "P1W"},
+    ),
+]
 
 
 @dataclass(frozen=True)
@@ -425,6 +645,23 @@ DASHBOARDS: list[DashboardSpec] = [
             "Độ chính xác dự báo theo tháng",
             "Xác suất dòng tiền khối ngoại vào theo ngành và tuần",
             "Dòng tiền ròng dự báo và thực tế theo tuần",
+            "Độ chính xác dự báo cạnh mô hình cơ sở theo tháng",
+            "Khuyến nghị ngành theo tuần",
+            "Số ngành có tín hiệu đảo chiều và lệch pha theo tuần",
+        ],
+    ),
+    DashboardSpec(
+        "macro",
+        "Vĩ mô và khối ngoại",
+        [
+            "Chỉ số quốc tế: thay đổi so với kỳ trước (%)",
+            "Tỷ giá USD/VND theo ngày",
+            "Khối ngoại mua/bán ròng theo tuần",
+            "CPI và sản xuất công nghiệp so với cùng kỳ (%)",
+            "Kim ngạch xuất khẩu và nhập khẩu (tỷ USD)",
+            "Số liệu vĩ mô tháng kèm ngày công bố",
+            "Dòng vốn ETF ròng theo tháng",
+            "Nhà đầu tư cá nhân và khối ngoại mua/bán ròng theo tuần",
         ],
     ),
     DashboardSpec(

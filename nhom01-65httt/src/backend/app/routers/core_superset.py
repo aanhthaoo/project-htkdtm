@@ -41,6 +41,11 @@ DASHBOARDS: dict[str, dict] = {
         "min_role": "investor",
         "title": "Dự báo và khuyến nghị",
     },
+    "macro": {
+        "slug": "macro",
+        "min_role": "investor",
+        "title": "Vĩ mô và khối ngoại",
+    },
 }
 
 

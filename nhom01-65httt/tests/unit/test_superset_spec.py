@@ -36,3 +36,22 @@ def test_cot_thoi_gian_va_bieu_do_thu_hop_le():
             rf"\b{ds.main_dttm_col}\b", sql
         ), f"{ds.table} thiếu cột {ds.main_dttm_col}"
         assert ds.test_chart and ds.test_chart[0].startswith("[Thử]")
+
+
+def test_bieu_do_dung_bang_ma_hop_le_va_dashboard_vi_mo_du_tu_ma():
+    tables = {d.table for d in spec.DATASETS}
+    names = [c.name for c in spec.CHARTS]
+    assert len(names) == len(set(names))
+    for c in spec.CHARTS:
+        assert c.table in tables, c.name
+        metrics = {m.name for m in spec.BY_TABLE[c.table].metrics}
+        assert set(c.params.get("metrics", [])) <= metrics, c.name
+        if c.viz == "table" and c.params.get("query_mode") == "raw":
+            sql = (MODELS / f"{c.table}.sql").read_text(encoding="utf-8")
+            for col in c.params["all_columns"]:
+                assert re.search(rf"\b{col}\b", sql), f"{c.name}: thiếu cột {col}"
+    macro = next(d for d in spec.DASHBOARDS if d.slug == "macro")
+    # dashboard Vĩ mô dựng hoàn toàn bằng mã (không phụ thuộc zip)
+    assert set(macro.chart_names) <= set(names)
+    slugs = [d.slug for d in spec.DASHBOARDS]
+    assert {"overview", "sector-rotation", "investors", "flow-sentiment", "forecast", "macro"} <= set(slugs)
