@@ -575,6 +575,30 @@ def test_n8n_nhan_danh_sach_nguoi_dang_ky_canh_bao(client, investor):
     )
 
 
+def test_n8n_lay_noi_dung_ban_tin_tuan(client, investor):
+    params = {"entity_type": "SECTOR", "entity_code": "8300"}
+    assert client.get("/api/internal/digest", params=params).status_code == 401
+    assert client.get("/api/internal/digest", params=params, headers=investor["headers"]).status_code == 401
+    r = client.get("/api/internal/digest", params=params, headers=service_headers())
+    assert r.status_code == 200
+    d = r.json()
+    # các khóa mà src/n8n/weekly_digest_email.js đọc
+    for key in ("top_sectors", "forecast", "forecast_baseline", "recommendations", "recommendations_baseline", "highlights"):
+        assert key in d, key
+    assert d["forecast"] and "mô hình cơ sở" in d["forecast_baseline"]
+    assert all(set(h) == {"title", "source", "url"} for h in d["highlights"])
+    stock = client.get(
+        "/api/internal/digest", params={"entity_type": "STOCK", "entity_code": "VNM"}, headers=service_headers()
+    ).json()
+    assert stock["entity_code"] == "VNM" and stock["sector_code"]
+    assert (
+        client.get(
+            "/api/internal/digest", params={"entity_type": "SECTOR", "entity_code": "0000"}, headers=service_headers()
+        ).status_code
+        == 404
+    )
+
+
 def test_n8n_ghi_su_kien_etl_loi_vao_nhat_ky(client, admin):
     job = f"test-{uuid.uuid4().hex[:6]}"
     r = client.post(
