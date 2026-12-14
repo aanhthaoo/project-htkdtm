@@ -389,7 +389,13 @@ DATASETS: list[Dataset] = [
         main_dttm_col="week_start_date",
         metrics=[
             Metric("net_value_bn", "SUM(net_value_bn)", "Cá nhân mua/bán ròng (tỷ đồng)", "", BN),
-            Metric("foreign_net_bn", "SUM(foreign_net_bn)", "Khối ngoại ròng cùng tuần (tỷ đồng)", "", BN),
+            Metric(
+                "foreign_net_bn",
+                "SUM(foreign_net_bn)",
+                "Khối ngoại ròng cùng tuần (tỷ đồng)",
+                "",
+                BN,
+            ),
             Metric(
                 "individual_share",
                 "AVG(individual_share)",
@@ -435,7 +441,9 @@ DATASETS: list[Dataset] = [
             Metric("n_sectors", "COUNT(*)", "Số ngành", "", ",d"),
             Metric("avg_score", "AVG(score)", "Điểm trung bình", "", ",.2f"),
             Metric("n_reversal", "SUM(has_reversal)", "Số ngành có tín hiệu đảo chiều", "", ",d"),
-            Metric("n_mismatch", "SUM(has_mismatch)", "Số ngành lệch pha tin và dòng tiền", "", ",d"),
+            Metric(
+                "n_mismatch", "SUM(has_mismatch)", "Số ngành lệch pha tin và dòng tiền", "", ",d"
+            ),
         ],
         test_chart=(
             "[Thử] Số ngành theo hành động khuyến nghị",
@@ -446,7 +454,7 @@ DATASETS: list[Dataset] = [
     Dataset(
         table="ds_prediction_accuracy",
         description=(
-            "Độ chính xác dự báo chiều dòng tiền theo tuần, cạnh mô hình cơ sở \"tuần sau giống tuần này\" "
+            'Độ chính xác dự báo chiều dòng tiền theo tuần, cạnh mô hình cơ sở "tuần sau giống tuần này" '
             "(cùng công thức /api/predictions/accuracy)."
         ),
         main_dttm_col="target_week_start",
@@ -573,7 +581,14 @@ CHARTS: list[ChartSpec] = [
         "table",
         {
             "query_mode": "raw",
-            "all_columns": ["week_start", "icb_l2_name_vi", "action_vi", "confidence", "score", "reason"],
+            "all_columns": [
+                "week_start",
+                "icb_l2_name_vi",
+                "action_vi",
+                "confidence",
+                "score",
+                "reason",
+            ],
             "order_by_cols": ['["week_start", false]', '["score", false]'],
             "row_limit": 200,
         },
@@ -678,3 +693,67 @@ DASHBOARDS: list[DashboardSpec] = [
         ["[Thử] Tỷ trọng dòng tiền ngành theo tuần", "[Thử] Top 10 mã khối ngoại mua ròng"],
     ),
 ]
+
+
+# ---- Bộ lọc dùng chung (docs/superset_dataset_metric.md, mục "Bộ lọc dùng chung") ----
+# (id ổn định, tên hiển thị, loại bộ lọc Superset, cột; None = bộ lọc thời gian theo cột thời gian chính của dataset)
+SHARED_FILTERS: list[tuple[str, str, str, str | None]] = [
+    ("NATIVE_FILTER-shared_time", "Thời gian", "filter_time", None),
+    ("NATIVE_FILTER-shared_exchange", "Sàn", "filter_select", "exchange"),
+    ("NATIVE_FILTER-shared_sector", "Ngành", "filter_select", "icb_l2_name_vi"),
+    ("NATIVE_FILTER-shared_investor", "Nhóm nhà đầu tư", "filter_select", "investor_type"),
+    ("NATIVE_FILTER-shared_cap", "Nhóm vốn hóa", "filter_select", "cap_group"),
+]
+
+
+def shared_filter_config(
+    chart_dataset: dict[int, int],
+    dataset_columns: dict[int, set[str]],
+    dataset_has_time: dict[int, bool],
+) -> list[dict]:
+    """Cấu hình native filter cho một dashboard.
+
+    chart_dataset: id biểu đồ -> id dataset; dataset_columns: id dataset -> tên cột; dataset_has_time: có cột thời gian chính.
+    Mỗi bộ lọc chỉ áp cho biểu đồ có cột đó (biểu đồ khác bị loại khỏi phạm vi, để không lỗi "cột không tồn tại").
+    Bộ lọc không áp được cho biểu đồ nào thì bỏ.
+    """
+    charts = sorted(chart_dataset)
+    out = []
+    for fid, name, ftype, column in SHARED_FILTERS:
+        if column is None:
+            in_scope = [c for c in charts if dataset_has_time.get(chart_dataset[c])]
+        else:
+            in_scope = [c for c in charts if column in dataset_columns.get(chart_dataset[c], set())]
+        if not in_scope:
+            continue
+        targets = [{}]
+        if column is not None:
+            targets = [{"datasetId": chart_dataset[in_scope[0]], "column": {"name": column}}]
+        out.append(
+            {
+                "id": fid,
+                "name": name,
+                "filterType": ftype,
+                "type": "NATIVE_FILTER",
+                "targets": targets,
+                "controlValues": {"enableEmptyFilter": False}
+                if ftype == "filter_time"
+                else {
+                    "enableEmptyFilter": False,
+                    "defaultToFirstItem": False,
+                    "multiSelect": True,
+                    "searchAllOptions": False,
+                    "inverseSelection": False,
+                },
+                "defaultDataMask": {"extraFormData": {}, "filterState": {}, "ownState": {}},
+                "cascadeParentIds": [],
+                "scope": {
+                    "rootPath": ["ROOT_ID"],
+                    "excluded": [c for c in charts if c not in in_scope],
+                },
+                "chartsInScope": in_scope,
+                "tabsInScope": [],
+                "description": "Bộ lọc dùng chung của hệ thống",
+            }
+        )
+    return out

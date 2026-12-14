@@ -189,6 +189,7 @@ class Superset:
             current = self.call("GET", f"chart/{chart['id']}")["result"].get("dashboards", [])
             ids = sorted({d["id"] for d in current} | {dash_id})
             self.call("PUT", f"chart/{chart['id']}", json={"dashboards": ids})
+        self.ensure_shared_filters(dash_id, dash)
         embedded = self.s.get(f"{self.base}/api/v1/dashboard/{dash_id}/embedded", timeout=60)
         if embedded.status_code == 200:
             return dash_id, embedded.json()["result"]["uuid"]
@@ -196,6 +197,31 @@ class Superset:
             "result"
         ]
         return dash_id, result["uuid"]
+
+    def ensure_shared_filters(self, dash_id: int, dash: spec.DashboardSpec) -> int:
+        """Gắn bộ lọc dùng chung (spec.SHARED_FILTERS) vào dashboard; giữ nguyên thiết lập và bộ lọc khác. Trả số bộ lọc."""
+        chart_dataset: dict[int, int] = {}
+        for name in dash.chart_names:
+            chart = self.find("chart", "slice_name", name)
+            params = json.loads(
+                self.call("GET", f"chart/{chart['id']}")["result"]["params"] or "{}"
+            )
+            if "__" in str(params.get("datasource", "")):
+                chart_dataset[chart["id"]] = int(str(params["datasource"]).split("__")[0])
+        columns: dict[int, set[str]] = {}
+        has_time: dict[int, bool] = {}
+        for ds_id in set(chart_dataset.values()):
+            ds = self.call("GET", f"dataset/{ds_id}")["result"]
+            columns[ds_id] = {c["column_name"] for c in ds["columns"]}
+            has_time[ds_id] = bool(ds.get("main_dttm_col"))
+        shared = spec.shared_filter_config(chart_dataset, columns, has_time)
+        dash_meta = self.call("GET", f"dashboard/{dash_id}")["result"]
+        meta = json.loads(dash_meta.get("json_metadata") or "{}")
+        ours = {f[0] for f in spec.SHARED_FILTERS}
+        others = [f for f in meta.get("native_filter_configuration", []) if f.get("id") not in ours]
+        meta["native_filter_configuration"] = others + shared
+        self.call("PUT", f"dashboard/{dash_id}", json={"json_metadata": json.dumps(meta)})
+        return len(shared)
 
     # ---- truy vấn dữ liệu (dùng cho kiểm thử) ----
     def query(
@@ -290,7 +316,9 @@ def main() -> int:
         )
     if charts:
         for c in spec.CHARTS:
-            chart_id = sup.upsert_chart(ds_ids[c.table], spec.BY_TABLE[c.table], c.name, c.viz, c.params)
+            chart_id = sup.upsert_chart(
+                ds_ids[c.table], spec.BY_TABLE[c.table], c.name, c.viz, c.params
+            )
             print(f"  biểu đồ {c.name}: id {chart_id}")
         skipped = []
         for dash in spec.DASHBOARDS:
@@ -299,7 +327,9 @@ def main() -> int:
             missing = sup.missing_charts(dash)
             if missing:
                 skipped.append(dash.slug)
-                print(f"  BỎ QUA dashboard {dash.slug}: thiếu {len(missing)} biểu đồ (vd. {missing[0]})")
+                print(
+                    f"  BỎ QUA dashboard {dash.slug}: thiếu {len(missing)} biểu đồ (vd. {missing[0]})"
+                )
                 continue
             dash_id, uuid = sup.ensure_dashboard(dash)
             print(f"  dashboard {dash.slug}: id {dash_id}, nhúng {uuid}")

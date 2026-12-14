@@ -4,6 +4,7 @@ import Button from "../../components/Button.jsx";
 import Card from "../../components/Card.jsx";
 import PageHeader from "../../components/PageHeader.jsx";
 import Spinner from "../../components/Spinner.jsx";
+import SupersetEmbed from "../../components/SupersetEmbed.jsx";
 import useApi from "../../components/useApi.js";
 import MacroCorrelation from "./MacroCorrelation.jsx";
 
@@ -170,6 +171,9 @@ export default function MacroPage() {
         ))
       )}
       <MacroCorrelation codes={dailyCodes} indicatorNames={indicatorNames} />
+      <Card title="Dashboard Vĩ mô và khối ngoại">
+        <SupersetEmbed dashboardKey="macro" height={1200} />
+      </Card>
     </div>
   );
 }

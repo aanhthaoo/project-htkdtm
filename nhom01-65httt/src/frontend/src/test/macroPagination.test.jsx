@@ -43,7 +43,9 @@ it("chia chuỗi thành trang 20 kỳ, giữ thứ tự mới nhất trước v�
   await user.click(screen.getByRole("button", { name: "Trang đầu DXY" }));
   expect(within(table).getByText(/1–20\/45 kỳ/)).toBeVisible();
   expect(screen.getByRole("button", { name: "Trang đầu DXY" })).toBeDisabled();
-  expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+  // phân trang không gọi lại API dữ liệu (chỉ series + correlation; lượt gọi nhúng Superset không tính)
+  const macroCalls = globalThis.fetch.mock.calls.filter(([url]) => String(url.pathname ?? url).startsWith("/api/macro/"));
+  expect(macroCalls).toHaveLength(2);
 });
 
 it.each([

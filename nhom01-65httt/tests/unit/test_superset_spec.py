@@ -54,7 +54,14 @@ def test_bieu_do_dung_bang_ma_hop_le_va_dashboard_vi_mo_du_tu_ma():
     # dashboard Vĩ mô dựng hoàn toàn bằng mã (không phụ thuộc zip)
     assert set(macro.chart_names) <= set(names)
     slugs = [d.slug for d in spec.DASHBOARDS]
-    assert {"overview", "sector-rotation", "investors", "flow-sentiment", "forecast", "macro"} <= set(slugs)
+    assert {
+        "overview",
+        "sector-rotation",
+        "investors",
+        "flow-sentiment",
+        "forecast",
+        "macro",
+    } <= set(slugs)
 
 
 def test_zip_dashboard_dung_uuid_ket_noi_co_dinh():
@@ -70,3 +77,32 @@ def test_zip_dashboard_dung_uuid_ket_noi_co_dinh():
             for n in dbs:
                 text = f.read(n).decode("utf-8")
                 assert f"uuid: {spec.DATABASE_UUID}" in text, f"{z.name}: {n} lệch uuid kết nối"
+
+
+def test_bo_loc_dung_chung_chi_ap_cho_bieu_do_co_cot():
+    # biểu đồ 1, 2 dùng dataset 10 (có sàn, ngành, thời gian); biểu đồ 3 dùng dataset 20 (chỉ có ngành, không thời gian)
+    cfg = spec.shared_filter_config(
+        {1: 10, 2: 10, 3: 20},
+        {10: {"exchange", "icb_l2_name_vi", "trade_date"}, 20: {"icb_l2_name_vi"}},
+        {10: True, 20: False},
+    )
+    by_name = {f["name"]: f for f in cfg}
+    assert set(by_name) == {
+        "Thời gian",
+        "Sàn",
+        "Ngành",
+    }  # không có cột nhóm NĐT, vốn hóa: bỏ bộ lọc
+    assert by_name["Sàn"]["chartsInScope"] == [1, 2] and by_name["Sàn"]["scope"]["excluded"] == [3]
+    assert by_name["Sàn"]["targets"] == [{"datasetId": 10, "column": {"name": "exchange"}}]
+    assert (
+        by_name["Ngành"]["chartsInScope"] == [1, 2, 3]
+        and by_name["Ngành"]["scope"]["excluded"] == []
+    )
+    assert by_name["Thời gian"]["chartsInScope"] == [1, 2]
+
+
+def test_bo_loc_dung_chung_khop_tai_lieu():
+    doc = (ROOT / "docs" / "superset_dataset_metric.md").read_text(encoding="utf-8")
+    for _fid, _name, _ftype, column in spec.SHARED_FILTERS:
+        if column:
+            assert f"`{column}`" in doc, column

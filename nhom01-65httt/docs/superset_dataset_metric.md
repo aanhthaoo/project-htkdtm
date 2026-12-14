@@ -18,6 +18,8 @@ Cả 4 dataset dòng tiền (`ds_flow_daily`, `ds_sector_flow_weekly`, `ds_stock
 | Nhóm nhà đầu tư | `investor_type` | `ds_flow_daily`, `ds_sector_flow_weekly`, `ds_stock_flow_daily`, `ds_market_flow_series` |
 | Nhóm vốn hóa | `cap_group` | `ds_flow_daily`, `ds_stock_flow_daily`, `ds_stock_daily` |
 
+**Đã gắn vào dashboard (14/12/2026).** `python src/superset/provision.py` gắn 5 bộ lọc trên (thời gian theo cột thời gian chính, sàn `exchange`, ngành `icb_l2_name_vi`, nhóm nhà đầu tư `investor_type`, nhóm vốn hóa `cap_group`) vào cả 6 dashboard, định nghĩa ở `spec.SHARED_FILTERS`. Mỗi bộ lọc chỉ áp cho biểu đồ có cột đó; biểu đồ khác bị loại khỏi phạm vi; dashboard không có biểu đồ nào dùng được thì không có bộ lọc đó (ví dụ `forecast` chỉ có thời gian và ngành, `macro` chỉ có thời gian và nhóm nhà đầu tư). Kiểm tra 14/12: mọi biểu đồ trong phạm vi truy vấn được khi áp bộ lọc, không lỗi. Khi nhúng, thanh bộ lọc thu gọn sẵn (`SupersetEmbed.jsx`).
+
 ## Dataset và metric
 
 ### ds_flow_daily: dòng tiền ngày × ngành × sàn × nhóm vốn hóa × nhóm NĐT (chỉ cổ phiếu)
