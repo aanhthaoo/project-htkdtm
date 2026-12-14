@@ -111,7 +111,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ alert_type: $json.trigger.alert_type, entity_type: $json.trigger.entity_type, entity_code: $json.trigger.entity_code }) }}"
+        "jsonBody": "={{ JSON.stringify({ alert_type: $json.trigger.alert_type, entity_type: $json.trigger.entity_type, entity_code: $json.trigger.entity_code, business_date: $('Lấy điều kiện cảnh báo').first().json.body.date }) }}"
       },
       "name": "Tra người nhận cảnh báo",
       "type": "n8n-nodes-base.httpRequest",

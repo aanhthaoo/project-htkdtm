@@ -177,7 +177,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ alert_type: $('Tách từng đối tượng bản tin').item.json.trigger.alert_type, entity_type: $('Tách từng đối tượng bản tin').item.json.trigger.entity_type, entity_code: $('Tách từng đối tượng bản tin').item.json.trigger.entity_code }) }}"
+        "jsonBody": "={{ JSON.stringify({ alert_type: $('Tách từng đối tượng bản tin').item.json.trigger.alert_type, entity_type: $('Tách từng đối tượng bản tin').item.json.trigger.entity_type, entity_code: $('Tách từng đối tượng bản tin').item.json.trigger.entity_code, business_date: $('Lấy điều kiện bản tin').first().json.body.date }) }}"
       },
       "name": "Tra người nhận bản tin",
       "type": "n8n-nodes-base.httpRequest",

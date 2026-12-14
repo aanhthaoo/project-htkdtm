@@ -60,7 +60,9 @@ def fetch_alert_triggers(name, x, y, date):
     )
 
 
-def dispatch_alert(name, x, y, trigger):
+def dispatch_alert(name, x, y, trigger, date_node):
+    """Tra người nhận; business_date lấy từ ngày của bước lấy điều kiện để chống gửi trùng đúng ngày tín hiệu
+    (kể cả khi ETL chạy lại sau nửa đêm)."""
     return http(
         name,
         x,
@@ -71,7 +73,8 @@ def dispatch_alert(name, x, y, trigger):
             "={{ JSON.stringify({"
             f" alert_type: {trigger}.alert_type,"
             f" entity_type: {trigger}.entity_type,"
-            f" entity_code: {trigger}.entity_code"
+            f" entity_code: {trigger}.entity_code,"
+            f" business_date: $('{date_node}').first().json.body.date"
             " }) }}"
         ),
         never_error=False,
@@ -469,7 +472,7 @@ def alert_triggers():
             100,
             "={{ ['flow_reversal', 'negative_news'].includes($json.trigger.alert_type) }}",
         ),
-        dispatch_alert("Tra người nhận cảnh báo", 1040, 100, "$json.trigger"),
+        dispatch_alert("Tra người nhận cảnh báo", 1040, 100, "$json.trigger", "Lấy điều kiện cảnh báo"),
         if_node("Có người nhận?", 1300, 100, "={{ $json.body.recipients.length > 0 }}"),
         simple(
             "Tách người nhận cảnh báo",
@@ -564,7 +567,7 @@ def weekly_digest():
             never_error=False,
             continue_on_error=False,
         ),
-        dispatch_alert("Tra người nhận bản tin", 1560, 100, linked_trigger),
+        dispatch_alert("Tra người nhận bản tin", 1560, 100, linked_trigger, "Lấy điều kiện bản tin"),
         if_node("Có người nhận bản tin?", 1820, 100, "={{ $json.body.recipients.length > 0 }}"),
         simple(
             "Tách người nhận bản tin",

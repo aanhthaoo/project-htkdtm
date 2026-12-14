@@ -44,10 +44,14 @@ for (const [alertType, entityType, entityCode] of [
     const params = nodes.get(targets[0]).parameters;
     assert.equal(params.method, "POST");
     assert.match(params.url, /\/api\/internal\/alerts\/dispatch$/);
-    assert.deepEqual(JSON.parse(evaluate(params.jsonBody, item)), {
+    // business_date lấy từ ngày của bước lấy điều kiện, không phải ngày gọi (chống gửi trùng đúng ngày tín hiệu)
+    assert.deepEqual(JSON.parse(evaluate(params.jsonBody, item, {
+      "Lấy điều kiện cảnh báo": { body: { date: "2026-11-27" } },
+    })), {
       alert_type: alertType,
       entity_type: entityType,
       entity_code: entityCode,
+      business_date: "2026-11-27",
     });
   });
 }
@@ -112,7 +116,8 @@ test("lấy nội dung và tra người nhận của cùng mã ngành hoặc mã
     const fakeDigest = { statusCode: 200, body: { summary: "Nội dung thử" } };
     assert.deepEqual(JSON.parse(evaluate(dispatch.parameters.jsonBody, fakeDigest, {
       "Tách từng đối tượng bản tin": { trigger },
-    })), trigger);
+      "Lấy điều kiện bản tin": { body: { date: "2026-11-27" } },
+    })), { ...trigger, business_date: "2026-11-27" });
   }
 });
 
