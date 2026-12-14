@@ -102,6 +102,16 @@ docker exec htkdtm_nhom01-superset-1 superset import-dashboards -p /tmp/overview
 #   lặp lại cho sector-rotation, investors, flow-sentiment, forecast, macro
 python src/superset/provision.py      # lần 2: gắn biểu đồ mới, dựng dashboard macro, bật nhúng cả 6
 ```
+**Đã kiểm tra dựng từ đầu (14/12/2026)** trên dự án compose tách biệt `htkdtm_verify` (Superset mới, volume mới, cổng khác; không đụng dự án chính). Dữ liệu `stg` và `dw` được phục hồi từ bản xuất của hệ thống chính. Kết quả theo đúng ba bước trên:
+- provision lần 1: dựng `macro` (toàn biểu đồ khai báo bằng mã) và 2 dashboard mẫu; bỏ qua 5 dashboard chờ zip.
+- Nạp 6 zip: không lỗi.
+- provision lần 2: đủ 6 dashboard, bật nhúng, gắn 5 bộ lọc dùng chung; không tạo dashboard trùng.
+- Phân quyền qua backend: khách chỉ thấy và mở được `overview` (5 dashboard còn lại trả 401); nhà đầu tư mở được cả 6.
+- Thời gian: lấy token nhúng 0,1–0,2 giây; chạy song song mọi truy vấn biểu đồ (bỏ cache) 0,5–1,2 giây mỗi dashboard. Không tính thời gian trình duyệt vẽ biểu đồ, chưa đo bằng trình duyệt.
+- Không biểu đồ nào lỗi hay rỗng.
+
+Dự án kiểm tra đã được gỡ sau đó.
+
 Xuất lại sau khi sửa trên giao diện: `GET /api/v1/dashboard/export/?q=!(<id>)` (hoặc nút Export) rồi ghi đè `src/superset/dashboards/<slug>.zip`. Unit test `test_zip_dashboard_dung_uuid_ket_noi_co_dinh` chặn zip có uuid kết nối khác `spec.DATABASE_UUID` (zip như vậy không nạp được trên máy khác).
 
 ### 3.5c. Website, phân quyền, n8n
