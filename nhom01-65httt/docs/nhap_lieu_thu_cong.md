@@ -22,7 +22,7 @@ Các tệp mẫu trong src/ingestion/templates/ được giữ nguyên để ph�
 | IIP | Báo cáo kinh tế – xã hội và bài Chỉ số sản xuất công nghiệp của Cục Thống kê | 59/75 tháng (mục 8) |
 | Xuất khẩu | Báo cáo kinh tế – xã hội của Cục Thống kê | Đủ 09/2020–11/2026 (mục 8) |
 | Nhập khẩu | Báo cáo kinh tế – xã hội của Cục Thống kê | Đủ 09/2020–11/2026 (mục 8) |
-| Nhà đầu tư cá nhân | Báo cáo giao dịch theo tuần | Chờ đối chiếu |
+| Nhà đầu tư cá nhân | Bản tin sáng SSI Research (GTGD theo loại nhà đầu tư theo tuần trên HOSE) | 38 tuần 10/2024–07/2025 (mục 9) |
 | ETF | Báo cáo dòng vốn ETF | Chờ đối chiếu |
 
 URL cụ thể và ngày công bố cần được đối chiếu với từng dòng dữ liệu trong CSV.
@@ -190,7 +190,32 @@ Kết quả truy vấn `COUNT(*)` trực tiếp trên PostgreSQL, database `bi_d
 | IMPORT_USD_BN | 75 | |
 | IIP_YOY | 59 | 16 tháng cuối quý NSO không công bố IIP tháng: 09/2020, 12/2020, 03–12/2021 (4 tháng), 03, 06, 12/2022, 03, 09, 12/2023, 03/2024, 03, 06, 09/2025 |
 
-## 9. Hạn chế
+## 9. Bổ sung nhà đầu tư cá nhân (14/12/2026)
 
-- Vĩ mô: 16 ô IIP để trống như bảng trên, không nội suy.
-- Nhà đầu tư cá nhân và ETF: dữ liệu lịch sử chưa đầy đủ. Tiếp tục bổ sung từ các nguồn đã xác minh và thông báo cho TV1, TV3, TV5 sau khi hoàn thành nạp và kiểm thử dữ liệu.
+`individual_investors_weekly.csv` nay có 38 tuần, từ 07/10/2024 đến 21/07/2025: giữ nguyên 3 dòng cũ (khớp đúng số trích), thêm 35 dòng.
+
+**Cách lấy số**
+- Nguồn: bản tin sáng SSI Research đầu mỗi tuần, mục "Giao dịch theo loại NĐT", biểu đồ "GTGD theo loại nhà đầu tư theo tuần trên HOSE", cột "Cá nhân trong nước". Mỗi dòng có đường dẫn PDF; cột `note` ghi ngày bản tin, số trang và khoảng ngày của tuần.
+- Số được trích bằng công cụ từ chữ trong PDF. Chỉ nhận tuần khi mua − bán bằng đúng số ròng in trong bản tin.
+- Bỏ bảng "tuần" của bản tin giữa tuần, vì bảng đó chỉ gồm các phiên của tuần đang chạy (ví dụ bản tin 08/10/2024 chỉ có phiên 07/10).
+- Tuần có ngày nghỉ đầu tuần vẫn quy về thứ Hai (ví dụ tuần 07/04/2025 chỉ có 4 phiên, ghi trong `note`).
+
+**Kiểm tra**
+- Mua và bán của cá nhân từng tuần không vượt tổng giá trị giao dịch cùng tuần trong `dw.mv_market_daily_kpi`. Tổng 4 nhóm nhà đầu tư theo SSI lệch khoảng 2% so với kho.
+- Người kiểm đối chiếu với PDF gốc 4 dòng (10% phần thêm mới): đúng 4/4.
+- Nạp: `raw.manual_individual_weekly` và `dw.fact_individual_flow_weekly` có 38 dòng; `dbt build --select "source:raw.manual_individual_weekly+"` PASS 9/9.
+
+**Giới hạn**
+- Không có số trước 10/2024: máy chủ SSI không còn bản tin cũ hơn. Từ 08/2025, bản tin không còn mục này.
+- **Chuỗi gãy từ tuần 05/05/2025.** Ngày đó HOSE chuyển sang hệ thống KRX và SSI phân loại lại nhà đầu tư: "tổ chức trong nước" tăng từ khoảng 10 lên 42 nghìn tỷ/tuần, "cá nhân trong nước" giảm tương ứng (tỷ lệ mua của cá nhân trên tổng giá trị giao dịch từ khoảng 0,8 xuống 0,37), trong khi tổng 4 nhóm vẫn khớp với kho. Hai đoạn trước và sau mốc này không so sánh trực tiếp được. Các dòng sau mốc có ghi chú trong `note`.
+- Thiếu 5 tuần trong khoảng:
+  - 30/09/2024: chỉ có bản tin giữa tuần.
+  - 27/01/2025: nghỉ Tết.
+  - 14/04/2025 và 14/07/2025: bản tin không có mục này.
+  - 28/04/2025: đã loại, vì tổng 4 nhóm theo SSI là 43.756 tỷ cho 2 phiên, trong khi kho ghi 28.031 tỷ (lệch 56%) và không xác minh được.
+
+## 10. Hạn chế
+
+- Vĩ mô: 16 ô IIP để trống như bảng ở mục 8, không nội suy.
+- Nhà đầu tư cá nhân: chỉ có 10/2024–07/2025 và chuỗi gãy từ 05/05/2025 (mục 9).
+- ETF: dữ liệu lịch sử chưa đầy đủ. Tiếp tục bổ sung từ các nguồn đã xác minh và thông báo cho TV1, TV3, TV5 sau khi hoàn thành nạp và kiểm thử dữ liệu.
