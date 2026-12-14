@@ -23,7 +23,7 @@ Các tệp mẫu trong src/ingestion/templates/ được giữ nguyên để ph�
 | Xuất khẩu | Báo cáo kinh tế – xã hội của Cục Thống kê | Đủ 09/2020–11/2026 (mục 8) |
 | Nhập khẩu | Báo cáo kinh tế – xã hội của Cục Thống kê | Đủ 09/2020–11/2026 (mục 8) |
 | Nhà đầu tư cá nhân | Bản tin sáng SSI Research (GTGD theo loại nhà đầu tư theo tuần trên HOSE) | 38 tuần 10/2024–07/2025 (mục 9) |
-| ETF | Báo cáo dòng vốn ETF | Chờ đối chiếu |
+| ETF | Bản tin sáng SSI Research, mục Cập nhật ETF (nguồn Bloomberg, SSI) | 5 quỹ lớn 10/2024–11/2026 (mục 10) |
 
 URL cụ thể và ngày công bố cần được đối chiếu với từng dòng dữ liệu trong CSV.
 
@@ -214,8 +214,26 @@ Kết quả truy vấn `COUNT(*)` trực tiếp trên PostgreSQL, database `bi_d
   - 14/04/2025 và 14/07/2025: bản tin không có mục này.
   - 28/04/2025: đã loại, vì tổng 4 nhóm theo SSI là 43.756 tỷ cho 2 phiên, trong khi kho ghi 28.031 tỷ (lệch 56%) và không xác minh được.
 
-## 10. Hạn chế
+## 10. Bổ sung dòng vốn ETF (14/12/2026)
+
+`etf_flows_monthly.csv` nay có 139 dòng. 9 dòng cũ (07 và 09/2024) giữ nguyên. Thêm 130 dòng: dòng vốn ròng hằng tháng của 5 quỹ lớn (Fubon FTSE Vietnam ETF, DCVFMVN DIAMOND ETF, DCVFMVN30 ETF, VanEck Vietnam ETF, Xtrackers FTSE Vietnam ETF), từ 10/2024 đến 11/2026.
+
+**Cách lấy số**
+- Nguồn: bảng "Cập nhật ETF" trong bản tin sáng SSI Research (dữ liệu Bloomberg, SSI), có lũy kế dòng vốn từ đầu năm cho từng quỹ.
+- Mốc cuối tháng M là bản tin ngày giao dịch đầu tiên của tháng M+1. Dòng vốn tháng M bằng lũy kế ở mốc tháng M trừ lũy kế ở mốc tháng trước; với tháng 1, dòng vốn bằng chính lũy kế.
+- Bảng ở dạng chữ trong PDF (6 tháng) thì trích trực tiếp. Bảng ở dạng ảnh thì đọc ảnh, đối chiếu với OCR, rồi người kiểm toàn bộ. Cột `note` ghi bản tin, phép tính và cách xử lý mốc.
+- Từ năm 2026, bảng có thêm cột "1 Năm" sau cột lũy kế năm; số lấy từ cột "2026".
+- Ba mốc xử lý riêng:
+  - 09/2024 và 03/2025: lũy kế ở bản tin gần nhất trừ dòng vốn các ngày đầu tháng có trong cùng bảng.
+  - 12/2025: không có bản tin 02/01/2026; dùng bản tin 05/01/2026, bản này vẫn ghi cột lũy kế năm 2025, và dòng vốn ngày 02/01 của 5 quỹ đều bằng 0.
+
+**Kiểm tra**
+- So dòng vốn tháng tính ra với cột "1M" của cùng bản tin: 118/130 ô lệch không quá 50 tỷ. 12 ô lệch lớn hơn chủ yếu do cửa sổ 1M không trùng tháng dương lịch. Ô lệch lớn nhất là Fubon 10/2025 (−748 so với 1M −2.049); giữ số tính từ lũy kế vì lũy kế nhất quán qua 3 bản tin liên tiếp.
+- Người kiểm đối chiếu toàn bộ 130 dòng với bản tin gốc: đúng hết.
+- Nạp: `raw.manual_etf_monthly` và `dw.fact_etf_flow_monthly` có 139 dòng; `dbt build --select "source:raw.manual_etf_monthly+"` PASS 8/8.
+
+## 11. Hạn chế
 
 - Vĩ mô: 16 ô IIP để trống như bảng ở mục 8, không nội suy.
 - Nhà đầu tư cá nhân: chỉ có 10/2024–07/2025 và chuỗi gãy từ 05/05/2025 (mục 9).
-- ETF: dữ liệu lịch sử chưa đầy đủ. Tiếp tục bổ sung từ các nguồn đã xác minh và thông báo cho TV1, TV3, TV5 sau khi hoàn thành nạp và kiểm thử dữ liệu.
+- ETF: chỉ có 5 quỹ lớn từ 10/2024; các quỹ nhỏ (dưới vài chục tỷ mỗi tháng) chưa nhập. Máy chủ SSI không còn bản tin trước 10/2024. Với quỹ ngoại, SSI thường cập nhật trễ 1 phiên, nên mốc tháng của quỹ ngoại có thể lệch 1 phiên so với quỹ nội.
