@@ -81,4 +81,29 @@ Sau khi huấn luyện lại mô hình, nhúng dashboard vĩ mô, thêm bộ l�
 - Lịch sử git của thư mục nhóm (mọi nhánh): không có `.env`, `data/`, gói dump hay tệp trên 5 MB; 11 giá trị bí mật trong `.env` không xuất hiện trong commit nào; `.env.example` chỉ có giá trị mẫu `change_me_...`.
 - Chỉ `POST /ml/sentiment` còn có thể trả `stub: true` (khi backend không có thư viện học máy).
 
-Chưa làm theo quyết định của nhóm: rà giao diện thủ công kèm ảnh chụp (6.3), thử gửi thư thật qua SMTP, tập demo.
+Chưa làm theo quyết định của nhóm: rà giao diện thủ công kèm ảnh chụp (6.3), tập demo.
+
+## Thử gửi email qua hộp thư giả MailHog ngày 14/12/2026 (TV1)
+
+Cách dựng (tạm thời, không sửa tệp nào trong kho mã):
+- Container `mailhog/mailhog` gắn vào mạng `htkdtm_nhom01_default` (bí danh `mailhog`, SMTP 1025).
+- Tạo lại n8n với `SMTP_FROM_EMAIL`, `ETL_ALERT_EMAIL_TO`, `APP_PUBLIC_URL` là địa chỉ `@example.com` và `http://localhost:5173`.
+- Credential SMTP trỏ `mailhog:1025`. Gắn credential vào 4 nút Send Email và **bỏ cờ `disabled`**: `build_workflows.py` sinh nút email ở trạng thái tắt, phải bật khi cấu hình SMTP thật.
+- Tài khoản thử `@example.com` đăng ký qua API: `flow_reversal` ngành 0500, `negative_news` và `weekly_digest` ngành 1700.
+
+Kết quả (ngày nghiệp vụ thứ Sáu 11/12, gọi hai workflow con qua một webhook tạm):
+
+| Workflow | Kết quả |
+|---|---|
+| `etl-failure-notification` (webhook chạy lại ETL với job không tồn tại) | Webhook trả 502; 1 thư tới địa chỉ quản trị: tên job, giai đoạn "Khởi động job", mã nhật ký lỗi, đường dẫn `/admin`, câu lưu ý. |
+| `alert-triggers-after-close` | 2 thư: "Cảnh báo đảo chiều dòng tiền: 0500" (`reversal_up`) và "Cảnh báo tin tiêu cực: 1700" (−0,31, 12 bài), đúng ngày tín hiệu, có câu lưu ý. |
+| `weekly-digest-after-close` | 1 thư "Bản tin cuối tuần – 1700 – 2026-12-11": ngành nổi bật, dự báo kèm mô hình cơ sở, khuyến nghị kèm kết quả backtest, 5 tin nổi bật (tiêu đề, nguồn, liên kết, không toàn văn), câu lưu ý. |
+| Chạy lại lần 2 cùng ngày | Không có thư mới (tổng vẫn 4): chống gửi trùng qua `app.alert_log` hoạt động. |
+
+Tiếng Việt có dấu hiển thị đúng ở tiêu đề và nội dung. Sau khi thử: xóa workflow tạm, credential, tài khoản thử; nạp lại 3 workflow từ kho mã (nút email tắt như cũ); tạo lại n8n không có biến email; gỡ MailHog.
+
+Ghi nhận khi đọc nội dung thư (chưa sửa):
+- Lý do khuyến nghị bắt đầu bằng "Nên giảm tỷ trọng"/"Nên tăng tỷ trọng" (văn bản lý do sinh từ `ml/recommend.py`). Dù là tỷ trọng ngành, cách viết "Nên ..." gần với lời khuyên đầu tư mà R7 tránh.
+- Tiêu đề và nội dung cảnh báo dùng mã ngành (`1700`, `0500`) thay vì tên ngành; lý do đảo chiều hiện nguyên mã tín hiệu `reversal_up`.
+- Bản tin ngày 11/12 dùng số liệu tuần 30/11 vì `fact_money_flow`, `fact_prediction`, `fact_recommendation` mới đến 30/11.
+- Chưa thử với máy chủ SMTP thật: cần credential thật trên n8n và địa chỉ thật, không đưa vào kho mã (R5).
