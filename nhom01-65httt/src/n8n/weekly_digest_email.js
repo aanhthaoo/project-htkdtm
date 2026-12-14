@@ -30,11 +30,13 @@ return $input.all().map((item, index) => {
   const digest = $("Lấy nội dung bản tin").itemMatching(index).json.body ?? {};
   const { entity_code: entityCode } = $("Tách từng đối tượng bản tin").itemMatching(index).json.trigger;
   const { date } = $("Ghi ngày bản tin").itemMatching(index).json;
+  const name = cleanText(digest.entity_name);
+  const label = name ? `${name} (${entityCode})` : entityCode;
 
   return {
     json: {
       to: item.json.recipient.email,
-      subject: `Bản tin cuối tuần – ${entityCode} – ${date}`,
+      subject: `Bản tin cuối tuần – ${label} – ${date}`,
       message: [
         section("Ngành nổi bật", textItems(digest.top_sectors)),
         modelSection("Dự báo tuần tới", digest.forecast, digest.forecast_baseline),

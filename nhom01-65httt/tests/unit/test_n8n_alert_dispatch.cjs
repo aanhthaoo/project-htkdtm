@@ -245,3 +245,20 @@ test("giữ tên job webhook trên một dòng và để trống mã lần chạ
   assert.equal(evaluate(job.value, {}, linked), "rss thử");
   assert.equal(evaluate(run.value, {}, linked), null);
 });
+
+test("email cảnh báo hiện tên ngành kèm mã, thiếu tên thì chỉ hiện mã", () => {
+  for (const [name, prefix] of [
+    ["Gửi email đảo chiều dòng tiền", "Cảnh báo đảo chiều dòng tiền: "],
+    ["Gửi email tin tiêu cực", "Cảnh báo tin tiêu cực: "],
+  ]) {
+    const { subject, text } = nodes.get(name).parameters;
+    const linked = (trigger) => ({
+      "Tách từng điều kiện": { trigger },
+      "Lấy điều kiện cảnh báo": { body: { date: "2026-12-11" } },
+    });
+    const named = linked({ entity_code: "1700", entity_name: "Tài nguyên cơ bản", reason: "x" });
+    assert.equal(evaluate(subject, {}, named), `${prefix}Tài nguyên cơ bản (1700)`);
+    assert.match(evaluate(text, {}, named, { APP_PUBLIC_URL: "http://x" }), /cho Tài nguyên cơ bản \(1700\)/);
+    assert.equal(evaluate(subject, {}, linked({ entity_code: "1700", reason: "x" })), `${prefix}1700`);
+  }
+});

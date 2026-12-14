@@ -7,6 +7,7 @@ contract (mỗi endpoint trả đúng schema, danh sách endpoint khớp tài li
 """
 
 import json
+import re
 import uuid
 from pathlib import Path
 
@@ -573,6 +574,20 @@ def test_n8n_nhan_danh_sach_nguoi_dang_ky_canh_bao(client, investor):
         ).status_code
         == 204
     )
+
+
+def test_n8n_dieu_kien_canh_bao_co_ten_doi_tuong_va_ly_do_tieng_viet(client):
+    # ngày có cả flow_reversal và negative_news trong dữ liệu thật
+    r = client.get("/api/internal/alerts/triggers", params={"date": "2026-11-27"}, headers=service_headers())
+    assert r.status_code == 200
+    items = r.json()["items"]
+    assert {"flow_reversal", "negative_news"} <= {i["alert_type"] for i in items}
+    for i in items:
+        assert i["entity_name"], i  # mọi ngành/mã đều tra được tên
+        assert "reversal_" not in i["reason"]  # lý do đọc được, không lộ mã tín hiệu
+        if i["alert_type"] == "negative_news":
+            assert re.search(r"-\d,\d\d \(", i["reason"]), i["reason"]  # số kiểu Việt
+    assert client.get("/api/internal/alerts/triggers", params={"date": "2026-11-27"}).status_code == 401
 
 
 def test_n8n_lay_noi_dung_ban_tin_tuan(client, investor):

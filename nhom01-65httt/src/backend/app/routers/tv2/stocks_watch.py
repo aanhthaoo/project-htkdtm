@@ -321,8 +321,28 @@ class AlertTriggerItem(BaseModel):
     alert_type: str
     entity_type: str
     entity_code: str
+    entity_name: str | None = None  # tên ngành/mã để email dễ đọc; None nếu không tra được
     reason: str
     facts: dict
+
+
+REVERSAL_VI = {
+    "reversal_up": "khối ngoại vừa chuyển từ bán ròng sang mua ròng",
+    "reversal_down": "khối ngoại vừa chuyển từ mua ròng sang bán ròng",
+}
+
+
+def _entity_names(conn) -> dict[tuple[str, str], str]:
+    """(loại, mã) -> tên tiếng Việt cho ngành ICB cấp 2 và mã cổ phiếu."""
+    rows = conn.execute(
+        text(
+            "SELECT 'SECTOR' AS kind, icb_l2_code AS code, max(icb_l2_name_vi) AS name FROM dw.dim_sector "
+            "WHERE icb_l2_code IS NOT NULL GROUP BY icb_l2_code "
+            "UNION ALL SELECT 'STOCK', symbol, max(name_vi) FROM dw.dim_stock GROUP BY symbol"
+        )
+    ).all()
+    # không đặt bí danh `t`: Row.t của SQLAlchemy là thuộc tính có sẵn (trả cả dòng)
+    return {(r.kind, r.code): r.name for r in rows if r.name}
 
 
 class AlertTriggersResponse(BaseModel):
@@ -345,6 +365,7 @@ def alert_triggers(
     items: list[AlertTriggerItem] = []
 
     with get_engine().connect() as conn:
+        names = _entity_names(conn)
         # -- flow_reversal: từ fact_recommendation --
         rows = conn.execute(
             text(
@@ -377,7 +398,8 @@ def alert_triggers(
                     alert_type="flow_reversal",
                     entity_type="SECTOR",
                     entity_code=row.entity_code,
-                    reason=f"Tín hiệu đảo chiều dòng tiền: {direction}",
+                    entity_name=names.get(("SECTOR", row.entity_code)),
+                    reason=f"Tín hiệu đảo chiều dòng tiền: {REVERSAL_VI[direction]}",
                     facts={"signals": signals, "direction": direction},
                 )
             )
@@ -405,7 +427,8 @@ def alert_triggers(
                     alert_type="negative_news",
                     entity_type=row.entity_type,
                     entity_code=row.entity_code,
-                    reason=f"Cảm xúc tin tức tiêu cực trung bình: {row.avg_score:.2f} ({int(row.cnt)} bài)",
+                    entity_name=names.get((row.entity_type, row.entity_code)),
+                    reason=f"Cảm xúc tin tức tiêu cực trung bình: {row.avg_score:.2f} ({int(row.cnt)} bài)".replace(".", ",", 1),
                     facts={"avg_score": float(row.avg_score), "article_count": int(row.cnt)},
                 )
             )
@@ -424,6 +447,7 @@ def alert_triggers(
                         alert_type="weekly_digest",
                         entity_type=row.entity_type,
                         entity_code=row.entity_code,
+                        entity_name=names.get((row.entity_type, row.entity_code)),
                         reason="Bản tin cuối tuần định kỳ",
                         facts={},
                     )

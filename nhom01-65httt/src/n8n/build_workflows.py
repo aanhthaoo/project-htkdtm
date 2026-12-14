@@ -422,6 +422,11 @@ def after_close():
 
 def alert_triggers():
     trigger = "$('Tách từng điều kiện').item.json.trigger"
+    # "Tên ngành (mã)"; backend cũ không có entity_name thì chỉ hiện mã
+    label = (
+        f"({trigger}.entity_name ? {trigger}.entity_name + ' (' + {trigger}.entity_code + ')'"
+        f" : {trigger}.entity_code)"
+    )
     email_details = (
         "'Ngày tín hiệu: ' + $('Lấy điều kiện cảnh báo').item.json.body.date,"
         f"'Lý do: ' + ({trigger}.reason || 'Chưa có mô tả.'),"
@@ -433,10 +438,10 @@ def alert_triggers():
         2080,
         20,
         to="={{ $json.recipient.email }}",
-        subject="={{ 'Cảnh báo đảo chiều dòng tiền: ' + " + trigger + ".entity_code }}",
+        subject="={{ 'Cảnh báo đảo chiều dòng tiền: ' + " + label + " }}",
         message=(
             "={{ ["
-            f"'Đã ghi nhận tín hiệu đảo chiều dòng tiền cho ' + {trigger}.entity_code,"
+            f"'Đã ghi nhận tín hiệu đảo chiều dòng tiền cho ' + {label},"
             + email_details
             + "].join('\\n') }}"
         ),
@@ -446,10 +451,10 @@ def alert_triggers():
         2080,
         180,
         to="={{ $json.recipient.email }}",
-        subject="={{ 'Cảnh báo tin tiêu cực: ' + " + trigger + ".entity_code }}",
+        subject="={{ 'Cảnh báo tin tiêu cực: ' + " + label + " }}",
         message=(
             "={{ ["
-            f"'Đã ghi nhận tín hiệu tin tiêu cực cho ' + {trigger}.entity_code,"
+            f"'Đã ghi nhận tín hiệu tin tiêu cực cho ' + {label},"
             "'Cảm xúc phản ánh nội dung tin trong phiên và không dự báo biến động giá.',"
             + email_details
             + "].join('\\n') }}"
