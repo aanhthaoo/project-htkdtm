@@ -68,7 +68,7 @@ Mã giữ cụm cao gấp 2 đến 3 lần ngẫu nhiên; cụm giải thích kh
 
 ## 2. Dự báo chiều dòng tiền khối ngoại của ngành (N8c, phiên bản 0.2)
 
-**Bài toán (không đổi so với đề cương).** Với mỗi ngành ICB cấp 2 (19 ngành) và mỗi tuần t: khối ngoại sẽ mua ròng hay bán ròng ngành đó trong tuần t+1 (bài toán chính, phân lớp) và giá trị ròng (tỷ đồng, bài toán phụ, hồi quy). XGBoost, huấn luyện lại mỗi quý theo walk-forward mở rộng cửa sổ, **3.819 dự báo ngoài mẫu** (201 tuần × 19 ngành, từ 02/01/2023).
+**Bài toán (không đổi so với đề cương).** Với mỗi ngành ICB cấp 2 (19 ngành) và mỗi tuần t: khối ngoại sẽ mua ròng hay bán ròng ngành đó trong tuần t+1 (bài toán chính, phân lớp) và giá trị ròng (tỷ đồng, bài toán phụ, hồi quy). XGBoost, huấn luyện lại mỗi quý theo walk-forward mở rộng cửa sổ, **3.838 dự báo ngoài mẫu** (202 tuần × 19 ngành, từ 02/01/2023). Lần chạy gần nhất: 14/12/2026 (`model_key` 14), sau khi bù đủ khối ngoại các phiên thiếu và nạp số liệu nhập tay.
 
 **Chống rò rỉ.** Đặc trưng tuần t chỉ dùng dữ liệu đến hết tuần t (kể cả đại lượng chuẩn hóa cuốn chiếu); huấn luyện cho khối bắt đầu ở T0 chỉ dùng dòng có tuần ≤ T0 − 1 tuần. Test tự động: thay toàn bộ dữ liệu sau tuần t bằng nhiễu thì đặc trưng các tuần ≤ t không đổi (kể cả đặc trưng room và lịch). Dự báo được ghi với `made_at` trước ngày bắt đầu tuần mục tiêu và dbt test kiểm tra điều đó.
 
@@ -76,35 +76,42 @@ Mã giữ cụm cao gấp 2 đến 3 lần ngẫu nhiên; cụm giải thích kh
 
 **Đặc trưng mới thử ở lần này.** *Lịch* (8 đặc trưng, biết trước nên không rò rỉ): tháng, tuần trong tháng, tuần đáo hạn phái sinh (thứ Năm thứ ba), kỳ xem xét rổ VN30 (tháng 1/4/7/10), kỳ cơ cấu quỹ ETF (tháng 3/6/9/12), mùa nộp báo cáo, ngày làm việc cuối tháng, khoảng cách tới Tết. *Room ngoại* (4 đặc trưng, từ `raw.vnd_foreigns`, phủ trên 99%): tỷ lệ room đã dùng của ngành (trọng số giá trị giao dịch), thay đổi 1 và 4 tuần, tỷ trọng giao dịch của mã sát room (≥ 90%).
 
+**Đặc trưng từ số liệu nhập tay (lần chạy 14/12/2026).** Dùng theo **ngày công bố**: tại tuần t chỉ dùng số đã công bố đến thứ Sáu tuần t (`features.manual_features`, có test tự động). *Vĩ mô Việt Nam* (3 đặc trưng, từ 09/2020): CPI so cùng kỳ, IIP so cùng kỳ, cán cân thương mại (xuất − nhập) của kỳ mới nhất đã công bố; số cũ hơn 120 ngày thì để trống. *ETF* (1 đặc trưng, từ 10/2024): tổng dòng vốn tháng gần nhất của 5 quỹ lớn, chỉ dùng từ ngày đăng bản tin SSI chứa số đó. *Cá nhân* (1 đặc trưng, 10/2024-07/2025): tỷ lệ (mua − bán)/(mua + bán) của cá nhân trong nước trên HOSE ở **tuần t−1** (bản tin đăng sáng thứ Hai tuần sau); thiếu tuần thì để trống, không kéo dài. Vĩ mô có dữ liệu trong tập chọn nên được xét chọn theo quy tắc. ETF và cá nhân không có dữ liệu năm 2023 nên **chỉ báo cáo**, không được chọn.
+
 | Cấu hình (XGBoost nếu không ghi) | Tập chọn 2023: acc / AUC | Tập báo cáo 2024+: acc / AUC |
 |---|---|---|
-| Cơ sở "giống tuần này" | 64,3% / - | 62,0% / - |
-| Chỉ dòng tiền | 62,9% / 0,678 | 62,7% / 0,655 |
-| **Dòng tiền + so sánh chéo (chọn)** | 64,1% / 0,671 | 63,1% / 0,653 |
-| + giá ngành | 64,1% / 0,671 | 62,6% / 0,656 |
-| + giá + thị trường | 65,1% / 0,686 | 62,4% / 0,647 |
-| + giá + thị trường + vĩ mô | 63,1% / 0,694 | 62,1% / 0,644 |
-| + tự doanh | 62,0% / 0,675 | 63,2% / 0,657 |
-| + **lịch** | 63,7% / 0,669 | 63,1% / 0,650 |
-| + **room ngoại** | 64,0% / 0,671 | 63,2% / 0,656 |
-| + lịch + room | 63,2% / 0,668 | 62,8% / 0,650 |
-| + cảm xúc (mô hình cảm xúc mới) | 62,3% / 0,664 | 63,2% / 0,658 |
-| Hồi quy logistic, cùng đặc trưng | 63,8% / 0,686 | 62,9% / 0,656 |
+| Cơ sở "giống tuần này" | 63,9% / - | 61,9% / - |
+| Chỉ dòng tiền | 62,5% / 0,675 | 62,7% / 0,653 |
+| **Dòng tiền + so sánh chéo (chọn)** | 63,6% / 0,670 | 62,6% / 0,653 |
+| + giá ngành | 63,4% / 0,669 | 62,4% / 0,653 |
+| + giá + thị trường | 65,4% / 0,688 | 62,2% / 0,649 |
+| + giá + thị trường + vĩ mô thế giới | 62,8% / 0,692 | 62,5% / 0,646 |
+| + tự doanh | 61,7% / 0,674 | 62,4% / 0,655 |
+| + lịch | 63,8% / 0,669 | 63,1% / 0,652 |
+| + room ngoại | 63,6% / 0,670 | 62,7% / 0,654 |
+| + lịch + room | 63,5% / 0,666 | 63,0% / 0,652 |
+| + cảm xúc | 62,2% / 0,665 | 62,4% / 0,655 |
+| + **vĩ mô Việt Nam** (CPI, IIP, cán cân) | 61,6% / 0,673 | 61,5% / 0,632 |
+| + **ETF** (chỉ báo cáo) | 63,6% / 0,672 | 62,8% / 0,652 |
+| + **cá nhân** (chỉ báo cáo) | 63,6% / 0,672 | 63,1% / 0,656 |
+| + vĩ mô VN + ETF + cá nhân | 62,6% / 0,672 | 62,0% / 0,635 |
+| Hồi quy logistic, dòng tiền + so sánh chéo | 63,5% / 0,682 | 63,2% / 0,655 |
+| Hồi quy logistic + ETF | 63,5% / 0,682 | 63,5% / 0,656 |
 
-Mọi biến thể chênh nhau trong ±1,5 điểm, nằm trong nhiễu thống kê.
+Mọi biến thể chênh nhau trong khoảng ±2 điểm, nằm trong nhiễu thống kê. Vĩ mô Việt Nam làm **giảm** accuracy tập chọn 2 điểm nên không được chọn (và cũng kém hơn ở tập báo cáo). Với ETF và cá nhân, đặc trưng chỉ có giá trị ở một phần tập báo cáo (ETF khoảng 110 tuần, cá nhân 38 tuần), phần còn lại để trống, nên mức chênh +0,2 đến +0,5 điểm là rất nhỏ so với nhiễu. Không đủ bằng chứng để nói ETF hay dòng tiền cá nhân giúp dự báo khối ngoại tuần sau.
 
-**Kết quả tổng (3.819 dự báo ngoài mẫu).** XGBoost: accuracy **63,4%**, F1 0,614, AUC 0,662. Cơ sở "giống tuần này": 62,6%. Cơ sở "lớp phổ biến": 57,6%. Hồi quy giá trị ròng: sai số tuyệt đối 200 tỷ so với 255 tỷ (cơ sở "bằng tuần trước") và 223 tỷ ("luôn bằng 0").
+**Kết quả tổng (3.838 dự báo ngoài mẫu).** XGBoost: accuracy **62,9%**, F1 0,609, AUC 0,661. Cơ sở "giống tuần này": 62,4%. Cơ sở "lớp phổ biến": 57,5%. Hồi quy giá trị ròng: sai số tuyệt đối 201 tỷ so với 258 tỷ (cơ sở "bằng tuần trước") và 225 tỷ ("luôn bằng 0"). Theo năm (accuracy / cơ sở): 2023 63,6% / 63,9%; 2024 61,5% / 61,3%; 2025 63,8% / 61,4%; 2026 62,6% / 63,3%.
 
-**Kiểm định thống kê** (bootstrap theo tuần, 2024+, 149 tuần). Chênh lệch accuracy so với cơ sở: **+1,1 điểm, khoảng tin cậy 95% [-0,4; +2,6]**, không có ý nghĩa. Chênh lệch sai số hồi quy: **-67 tỷ, khoảng tin cậy [-85; -50]**, có ý nghĩa: mô hình dự báo **giá trị** tốt hơn rõ, dự báo **chiều** chỉ ngang cơ sở.
+**Kiểm định thống kê** (bootstrap theo tuần, 2024+, 150 tuần). Chênh lệch accuracy so với cơ sở: **+0,7 điểm, khoảng tin cậy 95% [-0,9; +2,2]**, không có ý nghĩa. Chênh lệch sai số hồi quy: **-69 tỷ, khoảng tin cậy [-87; -52]**, có ý nghĩa: mô hình dự báo **giá trị** tốt hơn rõ, dự báo **chiều** chỉ ngang cơ sở.
 
 **Cách đọc khác của cùng dự báo (không đổi bài toán gốc).**
-- *Xếp hạng ngành* (xếp 19 ngành theo giá trị ròng dự báo; API trả `rank`): Spearman 0,30 (chuẩn hóa) và 0,36 (tỷ đồng) so với cơ sở 0,28 và 0,34; trong 5 ngành xếp đầu có 37% (chuẩn hóa) hoặc 39% (tỷ đồng) thật sự nằm top 5, cơ sở 39% và 41%, ngẫu nhiên 26%. Hơn ngẫu nhiên, **không hơn** cơ sở quán tính.
-- *Phần bất thường* (dòng tiền tuần sau lệch bao nhiêu so với tuần này, và đảo chiều): 37,5% số dự báo tuần sau đổi dấu so với tuần này; mô hình bắt được **23%** các lần đảo chiều với độ chính xác 53% khi cảnh báo đảo chiều (cơ sở "giống tuần này" bắt 0%). Hướng thay đổi đúng 66,9%, thấp hơn cơ sở "quay về 0" (68,8%), tức quán tính đảo chiều về trung bình cũng giải thích nhiều.
-- *Backtest ngành sơ bộ* (mua đều 3 ngành có giá trị ròng chuẩn hóa dự báo cao nhất, giữ một tuần; lợi suất rổ theo trọng số giá trị tuần trước nên đầu tư được; chưa tính phí): 2024-2026 lợi suất trung bình 0,118%/tuần so với mua đều 19 ngành 0,108%, chênh +0,01 điểm/tuần, khoảng tin cậy [-0,28; +0,31]; thắng mua đều 50% số tuần. Ngành dự báo mạnh nhất và yếu nhất cách nhau 0,20 điểm/tuần. **Không có lợi suất vượt có ý nghĩa**: dự báo dòng tiền khối ngoại không đồng nghĩa dự báo giá.
+- *Xếp hạng ngành* (xếp 19 ngành theo giá trị ròng dự báo; API trả `rank`): Spearman 0,31 (chuẩn hóa) và 0,36 (tỷ đồng) so với cơ sở 0,28 và 0,34; trong 5 ngành xếp đầu có 38% (chuẩn hóa hoặc tỷ đồng) thật sự nằm top 5, cơ sở 39% và 41%, ngẫu nhiên 26%. Hơn ngẫu nhiên, **không hơn** cơ sở quán tính.
+- *Phần bất thường* (dòng tiền tuần sau lệch bao nhiêu so với tuần này, và đảo chiều): 37,5% số dự báo tuần sau đổi dấu so với tuần này; mô hình bắt được **23%** các lần đảo chiều với độ chính xác 51% khi cảnh báo đảo chiều (cơ sở "giống tuần này" bắt 0%). Hướng thay đổi đúng 66,7%, thấp hơn cơ sở "quay về 0" (68,8%), tức quán tính đảo chiều về trung bình cũng giải thích nhiều.
+- *Backtest ngành sơ bộ* (mua đều 3 ngành có giá trị ròng chuẩn hóa dự báo cao nhất, giữ một tuần; lợi suất rổ theo trọng số giá trị tuần trước nên đầu tư được; chưa tính phí): 2024-2026 lợi suất trung bình 0,101%/tuần so với mua đều 19 ngành 0,103%, chênh −0,002 điểm/tuần, khoảng tin cậy [-0,30; +0,31]; thắng mua đều 46% số tuần; kém rổ 3 ngành có dòng tiền tuần này mạnh nhất (cơ sở quán tính, 0,167%/tuần), chênh không có ý nghĩa. Ngành dự báo mạnh nhất và yếu nhất cách nhau 0,05 điểm/tuần. **Không có lợi suất vượt có ý nghĩa**: dự báo dòng tiền khối ngoại không đồng nghĩa dự báo giá.
 
-**Dự báo trực tiếp (tuần kế tiếp).** Chỉ ghi khi lập **trước** khi tuần mục tiêu bắt đầu (một tuần được coi là đủ từ thứ Sáu). Lúc chạy (27/11, trước giờ đóng phiên) tuần 23/11 chưa đủ, nên chưa có dự báo cho tuần 30/11: chạy lại `python -m ml.forecast` sau 15h thứ Sáu hoặc cuối tuần (sau `python -m ingestion.cli daily` và dbt để có dữ liệu 26-27/11).
+**Dự báo trực tiếp (tuần kế tiếp).** Chỉ ghi khi lập **trước** khi tuần mục tiêu bắt đầu (một tuần được coi là đủ từ thứ Sáu). Dữ liệu trong kho dừng ở tuần 23/11, nên tuần mục tiêu là 30/11; lần chạy 14/12 đã sau ngày đó, nên **không ghi** dự báo trực tiếp (ghi bây giờ thì không còn là dự báo trước). Muốn có dự báo tuần tới: nạp dữ liệu mới (`python -m ingestion.cli daily`, dbt) rồi chạy `python -m ml.forecast` sau 15h thứ Sáu hoặc cuối tuần.
 
-**Giới hạn.** Chưa có CPI và dòng vốn ETF (TV4 nhập ở giai đoạn 2, sẽ huấn luyện lại ở giai đoạn 3). Bài toán nhiều nhiễu: trần chính xác dường như gần 64%. Quán tính dòng tiền là nguồn thông tin chính.
+**Giới hạn.** CPI, ETF và cá nhân đã được thử nhưng chuỗi ngắn: ETF chỉ có từ 10/2024; chuỗi cá nhân chỉ 38 tuần và gãy từ 05/05/2025 (hệ thống KRX), nên chưa kết luận được về hai nhóm này. Bài toán nhiều nhiễu: trần chính xác dường như gần 64%. Quán tính dòng tiền là nguồn thông tin chính.
 
 ## 3. Cách dùng kết quả
 
@@ -223,6 +230,6 @@ Danh mục lệch thua mua đều 0,07 điểm/tuần sau phí (khoảng tin c�
 ## 7. Giới hạn chung và việc còn lại
 
 - Nhãn cảm xúc do LLM gán; cần so với nhãn chuẩn của TV5 (390 bài) ở giai đoạn 2.
-- Chưa có dự báo trực tiếp cho tuần 30/11 (xem mục 2); chưa có CPI và dòng vốn ETF.
+- Không có dự báo trực tiếp cho tuần 30/11 vì lần chạy lại sau ngày đó (xem mục 2). CPI, ETF, cá nhân đã thử nhưng không cải thiện có ý nghĩa; ETF và cá nhân có chuỗi ngắn.
 - Mô hình học máy chưa nằm trong bộ chạy ETL và n8n (chạy bằng lệnh); embedding mới cần cập nhật định kỳ (`--embed-only` chỉ tính bài mới).
 - Khuyến nghị chưa chọn mã, chưa tính thuế; đưa ra như công cụ theo dõi, kèm lưu ý đầu tư.

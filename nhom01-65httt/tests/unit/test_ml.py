@@ -140,6 +140,74 @@ def test_du_bao_tuan_toi_chi_hop_le_neu_lap_truoc_khi_tuan_do_bat_dau():
     assert not fc.live_is_valid(live.iloc[0:0], before)
 
 
+def _macro_m(rows):
+    df = pd.DataFrame(rows, columns=["code", "value", "period_end", "published"])
+    df[["period_end", "published"]] = df[["period_end", "published"]].apply(pd.to_datetime)
+    return df
+
+
+def test_vi_mo_nhap_tay_chi_dung_so_da_cong_bo_den_thu_sau_cua_tuan():
+    mac = _macro_m(
+        [
+            ("CPI_YOY", 3.0, "2025-01-31", "2025-02-06"),
+            ("CPI_YOY", 3.5, "2025-02-28", "2025-03-06"),  # công bố thứ Năm tuần 03/03
+            ("EXPORT_USD_BN", 30.0, "2025-02-28", "2025-03-06"),
+            ("IMPORT_USD_BN", 28.0, "2025-02-28", "2025-03-06"),
+        ]
+    )
+    out = features.manual_features(["2025-02-24", "2025-03-03"], macro_m=mac).set_index("week")
+    assert out.loc["2025-02-24", "vn_cpi_yoy"] == 3.0  # kỳ 02 chưa công bố
+    assert np.isnan(out.loc["2025-02-24", "vn_trade_bal"])
+    assert out.loc["2025-03-03", "vn_cpi_yoy"] == 3.5
+    assert out.loc["2025-03-03", "vn_trade_bal"] == pytest.approx(2.0)
+
+
+def test_vi_mo_va_etf_qua_cu_thi_de_trong_khong_keo_dai():
+    mac = _macro_m([("CPI_YOY", 3.0, "2024-01-31", "2024-02-06")])
+    etf = pd.DataFrame(
+        {
+            "month_start": pd.to_datetime(["2024-10-01"]),
+            "net": [-500.0],
+            "known": pd.to_datetime(["2024-11-04"]),
+        }
+    )
+    out = features.manual_features(["2024-11-04", "2025-06-02"], mac, etf).set_index("week")
+    assert np.isnan(out.loc["2025-06-02", "vn_cpi_yoy"])
+    assert out.loc["2024-11-04", "etf5_net_last"] == -500.0
+    assert np.isnan(out.loc["2025-06-02", "etf5_net_last"])
+
+
+def test_etf_chi_dung_tu_ngay_dang_ban_tin():
+    etf = pd.DataFrame(
+        {
+            "month_start": pd.to_datetime(["2024-10-01"]),
+            "net": [-500.0],
+            "known": pd.to_datetime(["2024-11-11"]),
+        }
+    )
+    out = features.manual_features(["2024-11-04", "2024-11-11"], etf_m=etf).set_index("week")
+    assert np.isnan(out.loc["2024-11-04", "etf5_net_last"])
+    assert out.loc["2024-11-11", "etf5_net_last"] == -500.0
+
+
+def test_ca_nhan_dung_dung_tuan_truoc_khong_dung_tuan_hien_tai():
+    indiv = pd.DataFrame(
+        {
+            "week_start": pd.to_datetime(["2024-10-07", "2024-10-14"]),
+            "buy": [60.0, 10.0],
+            "sell": [40.0, 90.0],
+        }
+    )
+    out = features.manual_features(
+        ["2024-10-14", "2024-10-21", "2024-10-28"], indiv_w=indiv
+    ).set_index("week")
+    assert out.loc["2024-10-14", "indiv_net_ratio_lag1"] == pytest.approx(0.2)  # tuần 07/10
+    assert out.loc["2024-10-21", "indiv_net_ratio_lag1"] == pytest.approx(-0.8)  # tuần 14/10
+    assert np.isnan(
+        out.loc["2024-10-28", "indiv_net_ratio_lag1"]
+    )  # thiếu tuần 21/10: không kéo dài
+
+
 def test_streak_dem_tuan_lien_tiep_cung_chieu():
     s = pd.Series([1, 2, -1, -3, -2, 0, 5])
     assert features._streak(s).tolist() == [1, 2, -1, -2, -3, 0, 1]
