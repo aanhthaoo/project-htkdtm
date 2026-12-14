@@ -1,14 +1,14 @@
 {
  "feature_persistence_design_period": {
   "correlation": {
-   "foreign_net_ratio": 0.6540244614411538,
-   "foreign_share": 0.5287125090851295,
-   "foreign_net_buy_day_share": 0.6591252541291119,
-   "foreign_flow_vol": 0.8738201683501672,
-   "foreign_weekly_persistence": 0.3455955195531583,
-   "foreign_active_share": 0.9143763971823826,
-   "prop_net_ratio": -0.21473772070850794,
-   "prop_share": 0.6131262493237623,
+   "foreign_net_ratio": 0.6289762084684807,
+   "foreign_share": 0.522058581721747,
+   "foreign_net_buy_day_share": 0.6583010653847365,
+   "foreign_flow_vol": 0.8729043920868435,
+   "foreign_weekly_persistence": 0.33649739224053493,
+   "foreign_active_share": 0.9140576985156416,
+   "prop_net_ratio": -0.19632539229200546,
+   "prop_share": 0.6152378662737971,
    "price_vol": 0.6887457319510688,
    "log_value": 0.9381746690765834
   },
@@ -26,141 +26,141 @@
  },
  "persistence": {
   "k": 6,
-  "n_stocks": 313,
-  "retention_rate": 0.6805111821086262,
-  "retention_if_independent": 0.2981657463075055,
-  "retention_shuffled_mean": 0.2970447284345048,
-  "ari_period1_assigned_vs_period2_assigned": 0.4082672384955574,
-  "ari_period1_vs_independent_period2_fit": 0.24612897673384995,
+  "n_stocks": 314,
+  "retention_rate": 0.697452229299363,
+  "retention_if_independent": 0.29437299687614105,
+  "retention_shuffled_mean": 0.2922929936305732,
+  "ari_period1_assigned_vs_period2_assigned": 0.4326545749604636,
+  "ari_period1_vs_independent_period2_fit": 0.25202435339203366,
   "feature_correlation_p1_p2": {
-   "foreign_net_ratio": 0.02873603670160626,
-   "foreign_share": 0.350775999726764,
-   "foreign_net_buy_day_share": 0.34808500310788876,
-   "foreign_flow_vol": 0.7746443521860029,
-   "foreign_weekly_persistence": 0.43374414409782,
-   "foreign_active_share": 0.7515871845942166,
-   "prop_net_ratio": -0.0054347634750078625,
-   "prop_share": 0.3762770943965756,
-   "price_vol": 0.6953156268899453,
-   "log_value": 0.9221724627271431
+   "foreign_net_ratio": 0.018909368659710372,
+   "foreign_share": 0.3527982969325455,
+   "foreign_net_buy_day_share": 0.35048513126143827,
+   "foreign_flow_vol": 0.776635742444426,
+   "foreign_weekly_persistence": 0.44678208343604514,
+   "foreign_active_share": 0.7559933950069552,
+   "prop_net_ratio": -0.003467551790234969,
+   "prop_share": 0.38471643818922063,
+   "price_vol": 0.6938127865429883,
+   "log_value": 0.9221579826301735
   },
   "r2_p2_feature_explained_by_p1_cluster": {
-   "foreign_net_ratio": 0.045529863571571405,
-   "foreign_share": 0.14395410390085384,
-   "foreign_net_buy_day_share": 0.12034536601845791,
-   "foreign_flow_vol": 0.4758758709405495,
-   "foreign_weekly_persistence": 0.15085451383584836,
-   "foreign_active_share": 0.48770596747508566,
-   "prop_net_ratio": 0.005832347100051982,
-   "prop_share": 0.36699214378139733,
-   "price_vol": 0.2383482866791804,
-   "log_value": 0.4981521076384313
+   "foreign_net_ratio": 0.039337523225370985,
+   "foreign_share": 0.14745034594490014,
+   "foreign_net_buy_day_share": 0.10376456600140094,
+   "foreign_flow_vol": 0.45385894864674703,
+   "foreign_weekly_persistence": 0.15906134681101225,
+   "foreign_active_share": 0.47129183413311526,
+   "prop_net_ratio": 0.005070764147540152,
+   "prop_share": 0.43114740483715,
+   "price_vol": 0.23668760331464644,
+   "log_value": 0.5144982945833886
   },
   "r2_p2_feature_explained_by_own_p1_value": {
-   "foreign_net_ratio": 0.0008257598053160619,
-   "foreign_share": 0.12304380198431072,
-   "foreign_net_buy_day_share": 0.12116316938861893,
-   "foreign_flow_vol": 0.6000738723736722,
-   "foreign_weekly_persistence": 0.18813398253915042,
-   "foreign_active_share": 0.564883296046261,
-   "prop_net_ratio": 2.9536654029279536e-05,
-   "prop_share": 0.14158445176752946,
-   "price_vol": 0.48346382099735763,
-   "log_value": 0.8504020510122442
+   "foreign_net_ratio": 0.00035756422310883685,
+   "foreign_share": 0.12446663831850455,
+   "foreign_net_buy_day_share": 0.12283982723534762,
+   "foreign_flow_vol": 0.6031630764422048,
+   "foreign_weekly_persistence": 0.1996142300794532,
+   "foreign_active_share": 0.5715260132941421,
+   "prop_net_ratio": 1.202391541796174e-05,
+   "prop_share": 0.14800673781300042,
+   "price_vol": 0.4813761827705462,
+   "log_value": 0.8503753449285513
   },
-  "mean_r2_cluster": 0.25335905709414275,
-  "mean_r2_own_value": 0.307360374256849
+  "mean_r2_cluster": 0.2562168631645272,
+  "mean_r2_own_value": 0.3101737639020277
  },
  "persistence_selected_features": {
   "k": 6,
-  "n_stocks": 313,
-  "retention_rate": 0.6357827476038339,
-  "retention_if_independent": 0.23013402198654676,
-  "retention_shuffled_mean": 0.2311182108626198,
-  "ari_period1_assigned_vs_period2_assigned": 0.33334178514157187,
-  "ari_period1_vs_independent_period2_fit": 0.2608134806496266,
+  "n_stocks": 314,
+  "retention_rate": 0.6305732484076433,
+  "retention_if_independent": 0.22731145279727374,
+  "retention_shuffled_mean": 0.2264012738853503,
+  "ari_period1_assigned_vs_period2_assigned": 0.3253999526817592,
+  "ari_period1_vs_independent_period2_fit": 0.2598981493320402,
   "feature_correlation_p1_p2": {
-   "foreign_net_ratio": 0.02873603670160626,
-   "foreign_share": 0.350775999726764,
-   "foreign_net_buy_day_share": 0.34808500310788876,
-   "foreign_flow_vol": 0.7746443521860029,
-   "foreign_weekly_persistence": 0.43374414409782,
-   "foreign_active_share": 0.7515871845942166,
-   "prop_share": 0.3762770943965756,
-   "price_vol": 0.6953156268899453,
-   "log_value": 0.9221724627271431
+   "foreign_net_ratio": 0.018909368659710372,
+   "foreign_share": 0.3527982969325455,
+   "foreign_net_buy_day_share": 0.35048513126143827,
+   "foreign_flow_vol": 0.776635742444426,
+   "foreign_weekly_persistence": 0.44678208343604514,
+   "foreign_active_share": 0.7559933950069552,
+   "prop_share": 0.38471643818922063,
+   "price_vol": 0.6938127865429883,
+   "log_value": 0.9221579826301735
   },
   "r2_p2_feature_explained_by_p1_cluster": {
-   "foreign_net_ratio": 0.011471149979967787,
-   "foreign_share": 0.1392852768765399,
-   "foreign_net_buy_day_share": 0.1158296147770298,
-   "foreign_flow_vol": 0.47034451495588203,
-   "foreign_weekly_persistence": 0.27830191010600536,
-   "foreign_active_share": 0.47135235972887257,
-   "prop_share": 0.44232170047353636,
-   "price_vol": 0.1986993325070744,
-   "log_value": 0.5004932732318457
+   "foreign_net_ratio": 0.010000078297574433,
+   "foreign_share": 0.13908752024266025,
+   "foreign_net_buy_day_share": 0.1111045269769736,
+   "foreign_flow_vol": 0.47749845408699854,
+   "foreign_weekly_persistence": 0.2538191392237459,
+   "foreign_active_share": 0.48603490556954165,
+   "prop_share": 0.3866727487227809,
+   "price_vol": 0.18005881897274745,
+   "log_value": 0.4905469057857882
   },
   "r2_p2_feature_explained_by_own_p1_value": {
-   "foreign_net_ratio": 0.0008257598053160619,
-   "foreign_share": 0.12304380198431072,
-   "foreign_net_buy_day_share": 0.12116316938861893,
-   "foreign_flow_vol": 0.6000738723736722,
-   "foreign_weekly_persistence": 0.18813398253915042,
-   "foreign_active_share": 0.564883296046261,
-   "prop_share": 0.14158445176752946,
-   "price_vol": 0.48346382099735763,
-   "log_value": 0.8504020510122442
+   "foreign_net_ratio": 0.00035756422310883685,
+   "foreign_share": 0.12446663831850455,
+   "foreign_net_buy_day_share": 0.12283982723534762,
+   "foreign_flow_vol": 0.6031630764422048,
+   "foreign_weekly_persistence": 0.1996142300794532,
+   "foreign_active_share": 0.5715260132941421,
+   "prop_share": 0.14800673781300042,
+   "price_vol": 0.4813761827705462,
+   "log_value": 0.8503753449285513
   },
-  "mean_r2_cluster": 0.2920110147374171,
-  "mean_r2_own_value": 0.3415082451016067
+  "mean_r2_cluster": 0.28164701087542343,
+  "mean_r2_own_value": 0.3446361794560954
  },
  "gmm": {
   "bic": {
-   "diag_2": 8859.52354492942,
-   "full_2": 7941.325453865491,
-   "diag_3": 8179.776754723752,
-   "full_3": 6940.848639592171,
-   "diag_4": 7154.896113968545,
-   "full_4": 6867.393935221455,
-   "diag_5": 6948.3586778180625,
-   "full_5": 7471.155544000163,
-   "diag_6": 6059.064794660651,
-   "full_6": 6838.635949302564,
-   "diag_7": 5907.634446036387,
-   "full_7": 6585.59786668698,
-   "diag_8": 5982.863526965313,
-   "full_8": 6963.19689943108
+   "diag_2": 8907.095760048736,
+   "full_2": 7994.826570061361,
+   "diag_3": 7736.442655825999,
+   "full_3": 6979.9975121132975,
+   "diag_4": 7326.174324160187,
+   "full_4": 6908.844134628314,
+   "diag_5": 6970.73214721428,
+   "full_5": 6766.158383195732,
+   "diag_6": 6123.960385824705,
+   "full_6": 6808.966771863154,
+   "diag_7": 5999.278896932408,
+   "full_7": 6620.641122878162,
+   "diag_8": 5924.4355048630405,
+   "full_8": 6945.446699751288
   },
-  "best_k_diag": 7,
+  "best_k_diag": 8,
   "best_k_full": 7,
   "gmm_k": 6,
   "covariance": "diag",
-  "mean_max_membership": 0.9798793926584791,
-  "share_membership_below_0.6": 0.00516795865633075,
-  "share_membership_above_0.9": 0.917312661498708,
-  "ari_vs_kmeans": 0.31004039920433607,
+  "mean_max_membership": 0.9795408465308516,
+  "share_membership_below_0.6": 0.005141388174807198,
+  "share_membership_above_0.9": 0.9331619537275064,
+  "ari_vs_kmeans": 0.2854607847309542,
   "cluster_sizes_hard": [
-   59,
-   74,
-   65,
-   59,
-   53,
-   77
+   68,
+   63,
+   62,
+   76,
+   64,
+   56
   ],
-  "silhouette_hard": 0.02683413508451304
+  "silhouette_hard": 0.013439032475895835
  },
  "hdbscan": {
-  "explained_variance_5pc": 0.8114700123999752,
+  "explained_variance_5pc": 0.8105150805811601,
   "min_cluster_size_8": {
    "n_clusters": 3,
-   "noise_share": 0.896640826873385,
+   "noise_share": 0.9074550128534704,
    "sizes": [
-    12,
-    14,
-    14
+    8,
+    13,
+    15
    ],
-   "silhouette_excl_noise": 0.49956044522077275
+   "silhouette_excl_noise": 0.5068842618940936
   },
   "min_cluster_size_15": {
    "n_clusters": 0,
@@ -185,122 +185,122 @@
   ],
   "transitions": {
    "2022->2023": {
-    "n": 284,
-    "stay_share": 0.7746478873239436,
+    "n": 286,
+    "stay_share": 0.7832167832167832,
     "matrix": [
      [
-      104,
-      7,
+      105,
+      2,
       7,
       7
      ],
      [
-      3,
-      21,
-      2,
-      1
+      23,
+      64,
+      5,
+      2
      ],
      [
       0,
-      9,
-      35,
-      0
+      1,
+      34,
+      9
      ],
      [
-      22,
+      3,
       1,
-      5,
-      60
+      2,
+      21
      ]
     ]
    },
    "2023->2024": {
-    "n": 301,
-    "stay_share": 0.7774086378737541,
+    "n": 304,
+    "stay_share": 0.7697368421052632,
     "matrix": [
      [
       116,
       5,
-      3,
+      4,
+      6
+     ],
+     [
+      22,
+      54,
+      4,
+      3
+     ],
+     [
+      11,
+      4,
+      31,
       5
      ],
      [
       3,
-      32,
+      0,
       3,
-      0
-     ],
-     [
-      11,
-      5,
-      32,
-      3
-     ],
-     [
-      24,
-      3,
-      2,
-      54
+      33
      ]
     ]
    },
    "2024->2025": {
     "n": 333,
-    "stay_share": 0.7597597597597597,
+    "stay_share": 0.7537537537537538,
     "matrix": [
      [
-      132,
-      5,
+      128,
+      9,
       8,
-      10
-     ],
-     [
-      13,
-      28,
-      2,
-      2
-     ],
-     [
-      8,
-      2,
-      24,
       7
      ],
      [
-      17,
-      2,
+      16,
+      70,
       4,
-      69
+      2
+     ],
+     [
+      9,
+      8,
+      24,
+      2
+     ],
+     [
+      13,
+      2,
+      2,
+      29
      ]
     ]
    },
    "2025->2026": {
-    "n": 315,
-    "stay_share": 0.7333333333333333,
+    "n": 314,
+    "stay_share": 0.7261146496815286,
     "matrix": [
      [
-      124,
-      8,
-      5,
-      32
+      120,
+      32,
+      4,
+      9
      ],
      [
       9,
-      25,
-      2,
-      1
-     ],
-     [
+      60,
       4,
-      0,
-      23,
-      8
+      0
      ],
      [
-      10,
-      0,
       5,
-      59
+      8,
+      23,
+      0
+     ],
+     [
+      12,
+      1,
+      2,
+      25
      ]
     ]
    }
@@ -313,59 +313,69 @@
   "k_report": [
    {
     "k": 3,
-    "silhouette": 0.1972995817314462,
-    "smallest_share": 0.24710830704521555,
-    "stability_ari": 1.0
+    "silhouette": 0.197527628904071,
+    "smallest_share": 0.24605678233438485,
+    "stability_ari": 0.9885721679928445
    },
    {
     "k": 4,
-    "silhouette": 0.19497225837200755,
-    "smallest_share": 0.0904311251314406,
-    "stability_ari": 0.9460812385139025
+    "silhouette": 0.19241820067456855,
+    "smallest_share": 0.09884332281808622,
+    "stability_ari": 0.9762123196383311
    },
    {
     "k": 5,
-    "silhouette": 0.19645071062646433,
+    "silhouette": 0.19729145952859814,
     "smallest_share": 0.08517350157728706,
-    "stability_ari": 0.9782319831446176
+    "stability_ari": 0.9881040118143226
    },
    {
     "k": 6,
-    "silhouette": 0.18053331431310987,
-    "smallest_share": 0.08517350157728706,
-    "stability_ari": 0.9320776297612241
+    "silhouette": 0.18000290328271146,
+    "smallest_share": 0.08307045215562565,
+    "stability_ari": 0.935232626582413
    },
    {
     "k": 7,
-    "silhouette": 0.16893221749874548,
-    "smallest_share": 0.08201892744479496,
-    "stability_ari": 0.8156365291437727
+    "silhouette": 0.1751808357747388,
+    "smallest_share": 0.06414300736067298,
+    "stability_ari": 0.7186509592412152
    },
    {
     "k": 8,
-    "silhouette": 0.15976164483689487,
-    "smallest_share": 0.07781282860147214,
-    "stability_ari": 0.6880014272196374
+    "silhouette": 0.16015969335656943,
+    "smallest_share": 0.07465825446898001,
+    "stability_ari": 0.567348443807061
    }
   ],
-  "silhouette": 0.1972995817314462,
+  "silhouette": 0.197527628904071,
   "sizes": [
-   235,
-   323,
-   393
+   393,
+   234,
+   324
   ],
   "centers_z": {
    "0": {
-    "price_vol": -0.7,
-    "log_value": 1.04,
-    "beta": 0.93,
-    "amihud": -1.32,
-    "ret_autocorr": 0.99,
-    "up_day_share": 0.23,
-    "pv_corr": 1.09,
-    "skew": 0.78
+    "price_vol": -0.51,
+    "log_value": -0.31,
+    "beta": -0.22,
+    "amihud": 0.07,
+    "ret_autocorr": -0.71,
+    "up_day_share": -0.17,
+    "pv_corr": -0.2,
+    "skew": -0.03
    },
    "1": {
+    "price_vol": -0.7,
+    "log_value": 1.04,
+    "beta": 0.94,
+    "amihud": -1.32,
+    "ret_autocorr": 0.99,
+    "up_day_share": 0.24,
+    "pv_corr": 1.08,
+    "skew": 0.79
+   },
+   "2": {
     "price_vol": 1.13,
     "log_value": -0.38,
     "beta": -0.41,
@@ -373,29 +383,19 @@
     "ret_autocorr": 0.14,
     "up_day_share": 0.03,
     "pv_corr": -0.54,
-    "skew": -0.54
-   },
-   "2": {
-    "price_vol": -0.51,
-    "log_value": -0.31,
-    "beta": -0.22,
-    "amihud": 0.08,
-    "ret_autocorr": -0.71,
-    "up_day_share": -0.16,
-    "pv_corr": -0.2,
-    "skew": -0.03
+    "skew": -0.53
    }
   },
   "mixed_rule_labels": {
    "it_khoi_ngoai": {
-    "0": 188,
-    "1": 8,
-    "2": 23
+    "0": 23,
+    "1": 188,
+    "2": 8
    },
    "thanh_khoan_thap": {
-    "0": 47,
-    "1": 315,
-    "2": 370
+    "0": 370,
+    "1": 46,
+    "2": 316
    }
   }
  }

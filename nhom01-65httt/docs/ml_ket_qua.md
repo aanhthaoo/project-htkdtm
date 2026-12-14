@@ -31,38 +31,40 @@ Thứ tự: cảm xúc, phân cụm, dự báo (dùng đặc trưng cảm xúc),
 
 **Cải tiến 1: bỏ đặc trưng không bền.** Tính mỗi đặc trưng ở nửa đầu và nửa sau giai đoạn rồi lấy tương quan giữa hai nửa; đặc trưng có tương quan dưới 0,2 mô tả nhiễu nên bị loại. Kết quả trên toàn giai đoạn: loại **tỷ lệ mua ròng khối ngoại** và **tỷ lệ ròng tự doanh**. Nghĩa là một mã đang mua ròng ở nửa đầu không giữ xu hướng đó ở nửa sau, trong khi thanh khoản, mức hoạt động của khối ngoại và biến động dòng tiền thì bền (tương quan 0,7 đến 0,94).
 
-**Cải tiến 2: chọn K theo độ bền theo thời gian.** Phân cụm nửa đầu, gán nửa sau bằng tâm cũ, đo ARI giữa nhãn hai nửa (mã có giữ cụm không), chọn K có ARI cao nhất trong các K hợp lệ (cụm nhỏ nhất ≥ 1%, ổn định giữa các seed ARI ≥ 0,6). ARI theo K: K=3 0,38; **K=4 0,45**; K=5 0,32; K=6 0,23. Thay cho chọn K theo Silhouette (cũ: K=6).
+**Cải tiến 2: chọn K theo độ bền theo thời gian.** Phân cụm nửa đầu, gán nửa sau bằng tâm cũ, đo ARI giữa nhãn hai nửa (mã có giữ cụm không), chọn K có ARI cao nhất trong các K hợp lệ (cụm nhỏ nhất ≥ 1%, ổn định giữa các seed ARI ≥ 0,6). ARI theo K: K=3 0,40; **K=4 0,45**; K=5 0,30; K=6 0,23. Thay cho chọn K theo Silhouette (cũ: K=6).
 
 **Cải tiến 3: mở rộng phạm vi bằng nhóm phụ.** Trước đây chỉ 387 mã có cụm; 1.451 mã nhận nhãn quy tắc. Nay 951 mã ít khối ngoại hoặc thanh khoản thấp (đủ ≥ 200 phiên) được phân cụm riêng bằng đặc trưng không cần khối ngoại: biến động giá, thanh khoản, beta so với VN-Index, tác động giá (Amihud), tự tương quan lợi suất, tỷ lệ phiên tăng, tương quan |lợi suất| với khối lượng, độ lệch. Nhãn nhóm phụ có tiền tố `phu_`.
 
-**Kết quả hiện tại.** Tổng **1.338/1.838 mã (73%)** có cụm học được (trước: 387); còn lại 499 mã `chua_du_du_lieu` (niêm yết mới hoặc dưới 200 phiên) và 1 mã `thanh_khoan_thap`.
+**Kết quả hiện tại** (chạy lại 14/12/2026, `model_key` 15, sau khi bù đủ khối ngoại các phiên thiếu). Tổng **1.340/1.838 mã (73%)** có cụm học được (trước: 387); còn lại 497 mã `chua_du_du_lieu` (niêm yết mới hoặc dưới 200 phiên) và 1 mã `thanh_khoan_thap`.
 
-| Cụm chính (K=4, Silhouette 0,245; tên theo hai đặc trưng nổi bật nhất) | Số mã |
+| Cụm chính (K=4, Silhouette 0,243; tên theo hai đặc trưng nổi bật nhất) | Số mã |
 |------|------|
-| `ngoai_giao_dich_deu+thanh_khoan_cao` | 148 |
-| `ngoai_giao_dich_thua+dong_tien_on_dinh` | 131 |
-| `dong_tien_bat_on+ngoai_mua_deu` | 69 |
-| `tu_doanh_chu_dao+thanh_khoan_cao` | 39 |
+| `ngoai_giao_dich_deu+thanh_khoan_cao` | 146 |
+| `ngoai_giao_dich_thua+dong_tien_on_dinh` | 134 |
+| `dong_tien_bat_on+ngoai_mua_deu` | 68 |
+| `tu_doanh_chu_dao+ngoai_chu_dao` | 41 |
 
-| Nhóm phụ (K=3, Silhouette 0,197) | Số mã |
+Cụm thứ tư trước đây tên `tu_doanh_chu_dao+thanh_khoan_cao`. Đây vẫn là cụm có tự doanh và thanh khoản cao nhất; tên đổi vì tên được sinh tự động từ hai đặc trưng nổi bật nhất, và lần này tỷ trọng khối ngoại (cao nhất trong 4 cụm) vượt thanh khoản ở vị trí thứ hai. Giao diện (`clusterLabels.js`) có mô tả cho cả hai tên.
+
+| Nhóm phụ (K=3, Silhouette 0,198) | Số mã |
 |------|------|
 | `phu_gia_hoi_quy+gia_it_bien_dong` (ổn định, giá hồi quy) | 393 |
-| `phu_gia_bien_dong_manh+tac_dong_gia_lon` (biến động mạnh, kém thanh khoản) | 323 |
-| `phu_tac_dong_gia_nho+bien_dong_theo_khoi_luong` (thanh khoản khá, nhạy thị trường) | 235 |
+| `phu_gia_bien_dong_manh+tac_dong_gia_lon` (biến động mạnh, kém thanh khoản) | 324 |
+| `phu_tac_dong_gia_nho+bien_dong_theo_khoi_luong` (thanh khoản khá, nhạy thị trường) | 234 |
 
 Silhouette thấp (0,2 đến 0,25): hành vi dòng tiền là dải liên tục hơn là nhóm tách biệt; nhãn cụm chỉ để mô tả xu hướng, không phải phân loại cứng. Tên cụm được test tự động khớp đặc trưng trung bình thật.
 
-**Kiểm chứng theo thời gian** (`python -m ml.clustering_experiments`, `docs/ml_thi_nghiem/phan_cum.json`). Phân cụm 05/2022-06/2024, gán 07/2024-nay bằng tâm cũ, trên 313 mã có đủ dữ liệu ở cả hai giai đoạn. Đặc trưng được chọn chỉ bằng giai đoạn thiết kế (trước 07/2024).
+**Kiểm chứng theo thời gian** (`python -m ml.clustering_experiments`, `docs/ml_thi_nghiem/phan_cum.json`). Phân cụm 05/2022-06/2024, gán 07/2024-nay bằng tâm cũ, trên 314 mã (chạy lại 14/12/2026) có đủ dữ liệu ở cả hai giai đoạn. Đặc trưng được chọn chỉ bằng giai đoạn thiết kế (trước 07/2024).
 
 | | Mã giữ cụm | Mức ngẫu nhiên | ARI | R² đặc trưng giai đoạn sau giải thích bởi cụm |
 |-|-----------|---------------|-----|---------------|
-| Cấu hình cũ (10 đặc trưng, K=6) | 68% | 30% | 0,41 | 0,25 |
-| Bỏ đặc trưng không bền, K=5 | 71% | 31% | 0,44 | 0,28 |
-| Bỏ đặc trưng không bền, K=6 | 64% | 23% | 0,33 | 0,29 |
+| Cấu hình cũ (10 đặc trưng, K=6) | 70% | 29% | 0,43 | 0,26 |
+| Bỏ đặc trưng không bền, K=5 (lần chạy 27/11, tệp thí nghiệm không lưu dòng này) | 71% | 31% | 0,44 | 0,28 |
+| Bỏ đặc trưng không bền, K=6 | 63% | 23% | 0,33 | 0,28 |
 
-Mã giữ cụm cao gấp 2 đến 3 lần ngẫu nhiên; cụm giải thích khoảng 0,25 đến 0,29 phương sai hành vi giai đoạn sau (dùng chính giá trị đặc trưng cũ để dự đoán là 0,31 đến 0,34), nên cụm giữ phần lớn thông tin bền. Cấu hình sản xuất (K=4) chọn theo nửa đầu và nửa sau của toàn giai đoạn nên số của nó (giữ cụm 77%, ARI 0,47) không phải kiểm chứng độc lập. Theo từng năm, **73% đến 78%** số mã giữ cụm năm sau (`yearly` trong tệp thí nghiệm).
+Mã giữ cụm cao gấp 2 đến 3 lần ngẫu nhiên; cụm giải thích khoảng 0,25 đến 0,29 phương sai hành vi giai đoạn sau (dùng chính giá trị đặc trưng cũ để dự đoán là 0,31 đến 0,34), nên cụm giữ phần lớn thông tin bền. Cấu hình sản xuất (K=4) chọn theo nửa đầu và nửa sau của toàn giai đoạn nên số của nó (ARI 0,45 ở lần chạy 14/12/2026; lần 27/11 giữ cụm 77%, ARI 0,47) không phải kiểm chứng độc lập. Theo từng năm, **73% đến 78%** số mã giữ cụm năm sau (`yearly` trong tệp thí nghiệm).
 
-**Đã thử và không dùng.** Gaussian Mixture (độ thuộc mềm): BIC chọn K=7, mỗi mã thuộc cụm rất rõ (độ thuộc trung bình 0,98) nhưng nhãn lệch K-Means (ARI 0,31), Silhouette cứng chỉ 0,03. HDBSCAN: 90% mã là nhiễu ở cỡ cụm tối thiểu 8, không có cụm nào ở cỡ 15 và 25, tức không có nhóm mật độ tự nhiên, củng cố nhận định hành vi là dải liên tục.
+**Đã thử và không dùng.** Gaussian Mixture (độ thuộc mềm): BIC chọn K=7 đến 8, mỗi mã thuộc cụm rất rõ (độ thuộc trung bình 0,98) nhưng nhãn lệch K-Means (ARI 0,29), Silhouette cứng chỉ 0,01. HDBSCAN: 91% mã là nhiễu ở cỡ cụm tối thiểu 8, không có cụm nào ở cỡ 15 và 25, tức không có nhóm mật độ tự nhiên, củng cố nhận định hành vi là dải liên tục.
 
 **Giới hạn.** Đặc trưng chỉ tính từ 17/05/2022 (mốc có tự doanh theo mã); khối ngoại phụ thuộc chế độ thị trường (đặc trưng mua/bán ròng đổi dấu theo giai đoạn); nhóm phụ có Silhouette thấp hơn; nhãn cụm không mang ý nghĩa khuyến nghị đầu tư.
 
@@ -186,38 +188,38 @@ Theo lớp (precision / recall): tiêu cực 0,78 / 0,77; trung lập 0,62 / 0,7
 | Cảm xúc ngành chuyển hướng | Cảm xúc tuần t dương (âm) và cao hơn (thấp hơn) trung bình tối đa 4 tuần trước từ 0,10; cần ≥ 5 bài | ±0,5 |
 | Lệch pha | Cảm xúc ≥ +0,15 nhưng dòng tiền chuẩn hóa ≤ -0,5, hoặc ngược lại | điểm × 0,5, gắn cảnh báo |
 
-Hành động: điểm ≥ 0,5 tăng tỷ trọng, ≤ -0,5 giảm, còn lại giữ. Độ chắc chắn: **cao** nếu |điểm| ≥ 1,25 và không lệch pha; **trung bình** nếu ≥ 0,75; còn lại thấp. Các ngưỡng đặt trước khi xem backtest và **không tinh chỉnh theo backtest**. Phân bố trong 201 tuần: giữ 43%, giảm 33%, tăng 24%; độ chắc chắn thấp 71%, trung bình 23%, cao 6%.
+Hành động: điểm ≥ 0,5 tăng tỷ trọng, ≤ -0,5 giảm, còn lại giữ. Độ chắc chắn: **cao** nếu |điểm| ≥ 1,25 và không lệch pha; **trung bình** nếu ≥ 0,75; còn lại thấp. Các ngưỡng đặt trước khi xem backtest và **không tinh chỉnh theo backtest**. Phân bố trong 202 tuần: giữ 43%, giảm 33%, tăng 24%; độ chắc chắn thấp 71%, trung bình 24%, cao 6%. Lần chạy gần nhất: 14/12/2026 (`model_key` 16), dùng dự báo `model_key` 14.
 
-**Khuyến nghị có phân biệt được chiều dòng tiền khối ngoại tuần sau không** (3.781 ngành-tuần ngoài mẫu từ 2023, tỷ lệ tuần sau khối ngoại mua ròng; mức chung 42,4%):
+**Khuyến nghị có phân biệt được chiều dòng tiền khối ngoại tuần sau không** (3.800 ngành-tuần ngoài mẫu từ 2023, tỷ lệ tuần sau khối ngoại mua ròng; mức chung 42,5%):
 
 | Khuyến nghị | Số ngành-tuần | Tuần sau khối ngoại mua ròng |
 |---|---|---|
-| Tăng, độ chắc chắn cao | 69 | **69,6%** |
-| Tăng, trung bình | 333 | 61,3% |
-| Tăng, thấp | 504 | 54,6% |
-| Giữ | 1.613 | 41,4% |
-| Giảm, thấp | 553 | 38,9% |
-| Giảm, trung bình | 552 | 28,1% |
-| Giảm, độ chắc chắn cao | 157 | **24,2%** |
+| Tăng, độ chắc chắn cao | 69 | **73,9%** |
+| Tăng, trung bình | 341 | 61,3% |
+| Tăng, thấp | 497 | 52,9% |
+| Giữ | 1.618 | 42,1% |
+| Giảm, thấp | 567 | 36,5% |
+| Giảm, trung bình | 556 | 29,9% |
+| Giảm, độ chắc chắn cao | 152 | **24,3%** |
 
 Độ chắc chắn sắp xếp đúng thứ tự. Lưu ý quan trọng: một phần sức phân biệt đến từ quán tính dòng tiền (mô hình dự báo cũng chủ yếu dựa vào quán tính và chưa vượt cơ sở có ý nghĩa), nên không khẳng định quy tắc thêm giá trị ngoài quán tính.
 
-**Backtest** (mua theo khuyến nghị, so với mua đều 19 ngành và VN-Index; walk-forward ngoài mẫu; giữ một tuần; phí giả định 0,2% mỗi lượt mua hoặc bán; lợi suất ngành đầu tư được; 147 tuần 2024-2026). *Danh mục lệch*: trọng số đều, ×1,5 ngành tăng, ×0,5 ngành giảm. *Chỉ mua ngành tăng*: mua đều các ngành khuyến nghị tăng.
+**Backtest** (mua theo khuyến nghị, so với mua đều 19 ngành và VN-Index; walk-forward ngoài mẫu; giữ một tuần; phí giả định 0,2% mỗi lượt mua hoặc bán; lợi suất ngành đầu tư được; 148 tuần 2024-2026). *Danh mục lệch*: trọng số đều, ×1,5 ngành tăng, ×0,5 ngành giảm. *Chỉ mua ngành tăng*: mua đều các ngành khuyến nghị tăng.
 
 | 2024-2026 | Lợi suất tích lũy | Sharpe | Sụt giảm tối đa | Vòng quay/tuần |
 |---|---|---|---|---|
-| VN-Index | +40,6% | 0,78 | -14,9% | - |
-| Mua đều 19 ngành | +6,8% | 0,22 | -29,5% | 0 |
-| Danh mục lệch, chưa trừ phí | +7,3% | 0,23 | -26,5% | 0,35 |
-| Danh mục lệch, sau phí | **-3,1%** | 0,03 | -29,5% | 0,35 |
-| Chỉ mua ngành tăng, chưa trừ phí | +18,9% | 0,41 | -22,9% | 1,44 |
-| Chỉ mua ngành tăng, sau phí | **-22,2%** | -0,35 | -35,7% | 1,44 |
+| VN-Index | +37,7% | 0,74 | -14,9% | - |
+| Mua đều 19 ngành | +6,1% | 0,21 | -30,7% | 0 |
+| Danh mục lệch, chưa trừ phí | +9,2% | 0,26 | -28,1% | 0,35 |
+| Danh mục lệch, sau phí | **-1,5%** | 0,06 | -30,3% | 0,35 |
+| Chỉ mua ngành tăng, chưa trừ phí | +41,7% | 0,69 | -22,0% | 1,45 |
+| Chỉ mua ngành tăng, sau phí | **-7,8%** | -0,03 | -31,8% | 1,45 |
 
-Danh mục lệch thua mua đều 0,07 điểm/tuần sau phí (khoảng tin cậy 95% [-0,12; -0,02]), thắng mua đều 35% số tuần. Chưa trừ phí, danh mục lệch ngang mua đều; phần chênh lệch hầu hết do phí vì khuyến nghị đổi mỗi tuần. Lợi suất vượt trung bình của ngành "tăng" so với ngành "giảm" ở tuần sau không có ý nghĩa thống kê (|t| dưới 1,6).
+Danh mục lệch thua mua đều 0,05 điểm/tuần sau phí (khoảng tin cậy 95% [-0,10; +0,002], sát ngưỡng có ý nghĩa), thắng mua đều 39% số tuần. Chưa trừ phí, danh mục lệch nhỉnh hơn mua đều một chút. "Chỉ mua ngành tăng" chưa trừ phí đạt +41,7% (Sharpe 0,69), cao hơn hẳn lần chạy trước (+18,9%), nhưng vòng quay 1,45 lần mỗi tuần nên phí xóa hết phần lợi và chưa kiểm định ý nghĩa của mức trước phí; không nên đọc là tín hiệu sinh lời. Lợi suất vượt trung bình của ngành "tăng" so với ngành "giảm" ở tuần sau không có ý nghĩa thống kê (|t| dưới 1,2).
 
 **Nhận định trung thực.**
 1. Khuyến nghị dự báo được **chiều dòng tiền khối ngoại** (đúng điều quy tắc nhắm tới) nhưng **không** chuyển thành lợi suất ngành vượt trội, nhất quán với kết quả dự báo (mục 2).
-2. VN-Index vượt mọi danh mục ngành trong giai đoạn kiểm tra (+40,6% so với +6,8% của mua đều 19 ngành). Hai bên khác cấu thành: ngành là rổ trọng số theo giá trị giao dịch tuần trước, còn VN-Index trọng số theo vốn hóa; chưa phân tích nguyên nhân chênh lệch, nên chỉ nên đọc VN-Index như mốc tham chiếu.
+2. VN-Index vượt mọi danh mục ngành sau phí trong giai đoạn kiểm tra (+37,7% so với +6,1% của mua đều 19 ngành). Hai bên khác cấu thành: ngành là rổ trọng số theo giá trị giao dịch tuần trước, còn VN-Index trọng số theo vốn hóa; chưa phân tích nguyên nhân chênh lệch, nên chỉ nên đọc VN-Index như mốc tham chiếu.
 3. Backtest chỉ ngành, chưa gồm chọn mã; chưa tính thuế chuyển nhượng; phí là giả định đơn giản; giai đoạn kiểm tra 3 năm có một xu hướng thị trường nên kết quả rất nhạy.
 4. Nên trình bày khuyến nghị như **công cụ theo dõi dòng tiền**, không như tín hiệu sinh lời.
 
