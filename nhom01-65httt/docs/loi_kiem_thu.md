@@ -69,3 +69,16 @@ Không dùng SMTP thử (MailHog) theo quyết định của nhóm: các nút g�
 - **`alert-triggers-after-close` và `weekly-digest-after-close`**: gọi qua một workflow tạm (Webhook → gán `started_at` = thứ Sáu 27/11 15h30 → hai workflow con), với một tài khoản thử đăng ký `flow_reversal` và `weekly_digest` cho ngành 1700. Cả hai chạy thành công, tra được đúng người nhận thử. Workflow tạm và đăng ký thử đã xóa sau khi thử.
 - **Lỗi phát hiện và đã sửa: ngày chống gửi trùng lệch ngày tín hiệu.** Bước tra người nhận gọi `POST /api/internal/alerts/dispatch` không truyền `business_date`, nên backend ghi `app.alert_log` theo ngày gọi (14/12) dù điều kiện thuộc ngày 27/11. Chạy đúng lịch 15h30 thì hai ngày trùng nhau, nhưng chạy lại sau nửa đêm sẽ chống trùng sai ngày. Đã sửa `build_workflows.py`: truyền `business_date` lấy từ ngày của bước lấy điều kiện; cập nhật `test_n8n_alert_dispatch.cjs` (14/14 đạt). Chạy lại: `alert_log` ghi đúng 27/11.
 - **6.2 Không gửi trùng** (gọi HTTP trên backend chính, ngày nghiệp vụ 30/11, 26 điều kiện kích hoạt): tài khoản thử đăng ký `flow_reversal` ngành 9500; `dispatch` lần 1 trả 1 người nhận, lần 2 trả 0 (bỏ qua 1); gọi không có khóa dịch vụ trả 401. Đăng ký thử đã xóa.
+
+## Vòng kiểm tra cuối ngày 14/12/2026 (TV1, mục 5.5 và 6.4)
+
+Sau khi huấn luyện lại mô hình, nhúng dashboard vĩ mô, thêm bộ lọc dùng chung và sửa n8n:
+- `python dbt_dw/run.py test`: 163/163 đạt.
+- `python -m handover.check`: 10/10 hạng mục đạt.
+- `pytest -m "smoke or not smoke"`: 390 đạt, 0 lỗi.
+- `npx vitest run` (frontend): 14 tệp, 51 test đạt. Lưu ý: máy có `node_modules` thiếu `recharts` làm 2 tệp test lỗi nạp; `npm ci` khắc phục.
+- `node tests/unit/test_n8n_alert_dispatch.cjs`: 14/14 đạt.
+- Lịch sử git của thư mục nhóm (mọi nhánh): không có `.env`, `data/`, gói dump hay tệp trên 5 MB; 11 giá trị bí mật trong `.env` không xuất hiện trong commit nào; `.env.example` chỉ có giá trị mẫu `change_me_...`.
+- Chỉ `POST /ml/sentiment` còn có thể trả `stub: true` (khi backend không có thư viện học máy).
+
+Chưa làm theo quyết định của nhóm: rà giao diện thủ công kèm ảnh chụp (6.3), thử gửi thư thật qua SMTP, tập demo.
