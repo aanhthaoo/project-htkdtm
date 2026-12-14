@@ -106,6 +106,8 @@ Mọi biến thể chênh nhau trong khoảng ±2 điểm, nằm trong nhiễu t
 
 **Kiểm định thống kê** (bootstrap theo tuần, 2024+, 150 tuần). Chênh lệch accuracy so với cơ sở: **+0,7 điểm, khoảng tin cậy 95% [-0,9; +2,2]**, không có ý nghĩa. Chênh lệch sai số hồi quy: **-69 tỷ, khoảng tin cậy [-87; -52]**, có ý nghĩa: mô hình dự báo **giá trị** tốt hơn rõ, dự báo **chiều** chỉ ngang cơ sở.
 
+**Cập nhật 15/12/2026 (`model_key` 17).** Kho thiếu các phiên 01–14/12 vì lịch `after_close` không chạy khi máy tắt; đã bù (`ingestion.cli daily --days 16`, chuỗi `after_close`) rồi chạy lại cùng quy trình, cấu hình chọn không đổi (`xgb flow+cross`). Thêm 2 tuần: **3.876 dự báo** (204 tuần). Accuracy 62,9% so với cơ sở 62,3%; bootstrap 2024+ (152 tuần) **+0,9 điểm, khoảng tin cậy 95% [-0,7; +2,4]**, vẫn không có ý nghĩa; sai số hồi quy 201 tỷ so với 258 tỷ (chênh có ý nghĩa). Kết luận ở trên không đổi; bảng so sánh đặc trưng phía trên là của lần chạy 14/12 (`model_key` 14). Không ghi dự báo trực tiếp cho tuần 14/12 vì tuần đó đã bắt đầu khi chạy.
+
 **Cách đọc khác của cùng dự báo (không đổi bài toán gốc).**
 - *Xếp hạng ngành* (xếp 19 ngành theo giá trị ròng dự báo; API trả `rank`): Spearman 0,31 (chuẩn hóa) và 0,36 (tỷ đồng) so với cơ sở 0,28 và 0,34; trong 5 ngành xếp đầu có 38% (chuẩn hóa hoặc tỷ đồng) thật sự nằm top 5, cơ sở 39% và 41%, ngẫu nhiên 26%. Hơn ngẫu nhiên, **không hơn** cơ sở quán tính.
 - *Phần bất thường* (dòng tiền tuần sau lệch bao nhiêu so với tuần này, và đảo chiều): 37,5% số dự báo tuần sau đổi dấu so với tuần này; mô hình bắt được **23%** các lần đảo chiều với độ chính xác 51% khi cảnh báo đảo chiều (cơ sở "giống tuần này" bắt 0%). Hướng thay đổi đúng 66,7%, thấp hơn cơ sở "quay về 0" (68,8%), tức quán tính đảo chiều về trung bình cũng giải thích nhiều.
@@ -216,6 +218,8 @@ Hành động: điểm ≥ 0,5 tăng tỷ trọng, ≤ -0,5 giảm, còn lại g
 | Chỉ mua ngành tăng, sau phí | **-7,8%** | -0,03 | -31,8% | 1,45 |
 
 Danh mục lệch thua mua đều 0,05 điểm/tuần sau phí (khoảng tin cậy 95% [-0,10; +0,002], sát ngưỡng có ý nghĩa), thắng mua đều 39% số tuần. Chưa trừ phí, danh mục lệch nhỉnh hơn mua đều một chút. "Chỉ mua ngành tăng" chưa trừ phí đạt +41,7% (Sharpe 0,69), cao hơn hẳn lần chạy trước (+18,9%), nhưng vòng quay 1,45 lần mỗi tuần nên phí xóa hết phần lợi và chưa kiểm định ý nghĩa của mức trước phí; không nên đọc là tín hiệu sinh lời. Lợi suất vượt trung bình của ngành "tăng" so với ngành "giảm" ở tuần sau không có ý nghĩa thống kê (|t| dưới 1,2).
+
+**Cập nhật 15/12/2026 (`model_key` 18, dùng dự báo `model_key` 17, thêm 2 tuần).** Lý do khuyến nghị đổi cách viết từ "Nên tăng/giảm tỷ trọng: ..." thành "Tín hiệu tăng/giảm tỷ trọng: ..." (R7: mô tả tín hiệu, không viết thành lời khuyên); quy tắc và ngưỡng không đổi. Bảng phân biệt chiều dòng tiền gần như giữ nguyên ("Tăng, cao" 73,9% trên 69 ngành-tuần; "Giảm, cao" 24,3% trên 152). Backtest 2024-2026 sau phí (150 tuần): danh mục lệch **-4,0%**, mua đều 19 ngành +3,9%, VN-Index +38,5%; chỉ mua ngành tăng -11,3% (chưa trừ phí +37,4%). Danh mục lệch thua mua đều 0,05 điểm/tuần sau phí, khoảng tin cậy 95% [-0,10; -0,004]: lần này **có ý nghĩa** (lần 14/12 chỉ sát ngưỡng). Bảng backtest phía trên là của lần chạy 14/12; nhận định dưới đây không đổi, và kết quả mới càng củng cố nhận định 1 và 4.
 
 **Nhận định trung thực.**
 1. Khuyến nghị dự báo được **chiều dòng tiền khối ngoại** (đúng điều quy tắc nhắm tới) nhưng **không** chuyển thành lợi suất ngành vượt trội, nhất quán với kết quả dự báo (mục 2).

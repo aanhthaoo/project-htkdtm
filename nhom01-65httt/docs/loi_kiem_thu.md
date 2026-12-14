@@ -102,8 +102,9 @@ Kết quả (ngày nghiệp vụ thứ Sáu 11/12, gọi hai workflow con qua m�
 
 Tiếng Việt có dấu hiển thị đúng ở tiêu đề và nội dung. Sau khi thử: xóa workflow tạm, credential, tài khoản thử; nạp lại 3 workflow từ kho mã (nút email tắt như cũ); tạo lại n8n không có biến email; gỡ MailHog.
 
-Ghi nhận khi đọc nội dung thư (chưa sửa):
-- Lý do khuyến nghị bắt đầu bằng "Nên giảm tỷ trọng"/"Nên tăng tỷ trọng" (văn bản lý do sinh từ `ml/recommend.py`). Dù là tỷ trọng ngành, cách viết "Nên ..." gần với lời khuyên đầu tư mà R7 tránh.
-- Tiêu đề và nội dung cảnh báo dùng mã ngành (`1700`, `0500`) thay vì tên ngành; lý do đảo chiều hiện nguyên mã tín hiệu `reversal_up`.
-- Bản tin ngày 11/12 dùng số liệu tuần 30/11 vì `fact_money_flow`, `fact_prediction`, `fact_recommendation` mới đến 30/11.
+Ghi nhận khi đọc nội dung thư, đã sửa ngày 15/12/2026:
+- Lý do khuyến nghị bắt đầu bằng "Nên giảm tỷ trọng"/"Nên tăng tỷ trọng", gần với lời khuyên đầu tư mà R7 tránh. **Đã sửa** `ml/recommend.py` thành "Tín hiệu tăng/giảm tỷ trọng: ..." (test mới trong `test_recommend.py`), chạy lại khuyến nghị (`model_key` 18): 0 lý do còn chữ "Nên".
+- Cảnh báo dùng mã ngành (`1700`) thay vì tên; lý do đảo chiều hiện nguyên `reversal_up`; điểm cảm xúc viết dấu chấm. **Đã sửa**: `GET /api/internal/alerts/triggers` thêm `entity_name` (tên ngành/mã tiếng Việt), lý do viết tiếng Việt ("khối ngoại vừa chuyển từ mua ròng sang bán ròng"), số kiểu Việt (-0,31); email cảnh báo và bản tin hiện "Tài nguyên cơ bản (1700)", thiếu tên thì chỉ hiện mã. Test: smoke `test_n8n_dieu_kien_canh_bao_co_ten_doi_tuong_va_ly_do_tieng_viet`, `test_n8n_alert_dispatch.cjs` 15/15.
+- Dữ liệu dừng ở 30/11: lịch `after_close` 15h30 không chạy vì máy tắt, không phải lỗi mã. **Đã bù** các phiên 01–14/12 (`ingestion.cli daily --days 16`, chuỗi `after_close` qua webhook: 4/4 bước thành công). Khi bù phát hiện **yfinance 0.2.51 không còn lấy được dữ liệu Yahoo** (7 chuỗi quốc tế dừng ở 24/11, lệnh vẫn báo "không lỗi"): nâng lên 1.8.0, `yfinance_prices.load` báo lỗi khi cả 7 chuỗi rỗng (test mới); 7 chuỗi đã có đến 14/12. Chạy lại dự báo (`model_key` 17) và khuyến nghị (`model_key` 18), xem `ml_ket_qua.md` mục 2 và 5.
+- Thử lại qua MailHog sau khi sửa: 3 thư (cảnh báo đảo chiều "Hóa chất (1300)", tin tiêu cực "Tài nguyên cơ bản (1700)", bản tin tuần) đúng nội dung; đã dọn như lần trước. Bản tin dựng lùi cho ngày 11/12 nhưng chạy ngày 15/12 nên lấy số liệu mới nhất (tuần 14/12, mới có phiên thứ Hai); chạy đúng lịch thứ Sáu thì không gặp.
 - Chưa thử với máy chủ SMTP thật: cần credential thật trên n8n và địa chỉ thật, không đưa vào kho mã (R5).

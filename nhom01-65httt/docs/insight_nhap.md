@@ -87,17 +87,17 @@ Từ 10/2024 đến 11/2026 (26 tháng), 5 quỹ ETF lớn rút ròng **−26,5 
 ## 5. Dòng tiền ngành có quán tính; mô hình dự báo được giá trị nhưng chưa vượt quán tính về chiều
 
 **Quán tính và mô hình:**
-- Tuần sau cùng chiều tuần này trong **62,4%** ngành-tuần (3.838 dự báo ngoài mẫu từ 2023).
-- Mô hình XGBoost đúng **62,9%**. Chênh lệch giai đoạn 2024 trở đi là +0,7 điểm, khoảng tin cậy 95% [−0,9; +2,2], **chưa có ý nghĩa thống kê**.
-- Dự báo **giá trị** ròng giảm sai số từ 258 xuống 201 tỷ đồng (−22%), có ý nghĩa (khoảng tin cậy [−87; −52] tỷ).
+- Tuần sau cùng chiều tuần này trong **62,3%** ngành-tuần (3.876 dự báo ngoài mẫu từ 2023, lần chạy 15/12/2026).
+- Mô hình XGBoost đúng **62,9%**. Chênh lệch giai đoạn 2024 trở đi là +0,9 điểm, khoảng tin cậy 95% [−0,7; +2,4], **chưa có ý nghĩa thống kê**.
+- Dự báo **giá trị** ròng giảm sai số từ 258 xuống 201 tỷ đồng (−22%), có ý nghĩa (khoảng tin cậy [−88; −52] tỷ).
 
 **Đặc trưng thêm vào không cải thiện:**
 - Giá, vĩ mô thế giới, lịch, room ngoại, cảm xúc tin tức đều không cải thiện.
 - Ba nhóm số liệu nhập tay ở giai đoạn 3 cũng vậy: CPI/IIP/cán cân thương mại làm kém đi 2 điểm; ETF và cá nhân chênh trong nhiễu.
 
 **Khuyến nghị theo dõi dòng tiền:**
-- Khi khuyến nghị "tăng, độ chắc chắn cao", tuần sau khối ngoại mua ròng trong **73,9%** trường hợp (69 ngành-tuần). Với "giảm, độ chắc chắn cao" là **24,3%** (152 ngành-tuần). Mức chung là 42,5%.
-- Tuy vậy khuyến nghị **không** tạo lợi suất vượt mua đều sau phí: giai đoạn 2024–2026, danh mục lệch −1,5% so với +6,1% của mua đều 19 ngành và +37,7% của VN-Index.
+- Khi khuyến nghị "tăng, độ chắc chắn cao", tuần sau khối ngoại mua ròng trong **73,9%** trường hợp (69 ngành-tuần). Với "giảm, độ chắc chắn cao" là **24,3%** (152 ngành-tuần). Mức chung là 42,3%.
+- Tuy vậy khuyến nghị **không** tạo lợi suất vượt mua đều sau phí: giai đoạn 2024–2026, danh mục lệch −4,0% so với +3,9% của mua đều 19 ngành và +38,5% của VN-Index; mức thua mua đều (−0,05 điểm/tuần) có ý nghĩa thống kê.
 
 *Nguồn:* `dim_model.metrics` của mô hình dự báo và khuyến nghị; `docs/ml_ket_qua.md` mục 2 và 5.
 
