@@ -178,6 +178,22 @@ def test_yfinance_frame_to_rows_bo_dong_nan():
     assert len(rows) == 1 and rows[0][:2] == ("^GSPC", date(2024, 1, 2))
 
 
+def test_yfinance_bao_loi_khi_moi_chuoi_deu_rong(monkeypatch):
+    # Yahoo từ chối thì yfinance trả DataFrame rỗng, không ném lỗi: load phải báo lỗi thay vì "xong"
+    import sys
+    import types
+
+    import pytest
+
+    empty = pd.DataFrame(columns=["Open", "High", "Low", "Close", "Adj Close", "Volume"])
+    fake = types.SimpleNamespace(Ticker=lambda t: types.SimpleNamespace(history=lambda **kw: empty))
+    monkeypatch.setitem(sys.modules, "yfinance", fake)
+    monkeypatch.setattr(yfinance_prices.db, "copy_upsert", lambda *a, **k: 0)
+    monkeypatch.setattr(yfinance_prices.db, "mark_run", lambda *a, **k: None)
+    with pytest.raises(RuntimeError, match="không trả dòng nào"):
+        yfinance_prices.load(None, start=date(2026, 12, 1))
+
+
 # ---------- Tiện ích chung ----------
 
 
