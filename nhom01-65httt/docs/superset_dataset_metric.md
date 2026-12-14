@@ -172,7 +172,7 @@ Khuyến nghị tăng/giảm/giữ tỷ trọng ngành ICB cấp 2 theo tuần c
 
 ## Lưu ý khi dựng biểu đồ
 
-- Dữ liệu dòng tiền dùng **ngày giao dịch**; các ngày khối ngoại thiếu hoặc không đủ (16 ngày, xem `bao_cao_nguon.md`) đã bị loại khỏi dòng tiền, nên chuỗi có thể có khoảng trống nhỏ.
+- Dữ liệu dòng tiền dùng **ngày giao dịch**; ngày khối ngoại thiếu hoặc không đủ bị loại khỏi dòng tiền. Từ 14/12/2026, 18 phiên VNDirect thiếu trong lịch sử đã được bù từ Vietcap nên chuỗi lịch sử không còn khoảng trống; chỉ phiên mới nhất có thể trống tạm thời nếu nguồn trễ (xem `bao_cao_nguon.md`).
 - Dữ liệu được làm mới khi chạy `python src/dbt_dw/run.py run`. Các dataset dạng bảng tổng hợp (`ds_flow_daily`, `ds_market_flow_series`, `ds_stock_daily`) cần dbt chạy lại mới có số mới; Superset tự bỏ qua bộ nhớ đệm khi bấm "Làm mới".
 - Chỉ dùng cột và metric đã liệt kê. Nếu cần metric mới dùng chung, thêm vào `spec.py` để cả nhóm cùng dùng và được kiểm thử.
 - Kiểm thử: `pytest -m smoke tests/smoke/test_superset.py` so từng metric với truy vấn SQL gốc trên bảng fact.
