@@ -1,6 +1,4 @@
-// Danh sách trang của hệ thống. MỖI NGƯỜI CHỈ THÊM DÒNG CỦA MÌNH (không sửa lõi):
-//   { path, element, minRole: "guest" | "investor" | "admin", label (nếu muốn hiện ở thanh menu) }
-// Trang mẫu của từng thành viên nằm ở src/pages/tvN/.
+// Danh sách trang của hệ thống. Giữ nguyên path, element, minRole, label; bổ sung metadata nhóm cho Sidebar.
 import Home from "./pages/Home.jsx";
 import Login from "./pages/Login.jsx";
 import Register from "./pages/Register.jsx";
@@ -15,23 +13,103 @@ import NewsPage from "./pages/tv5/NewsPage.jsx";
 import MacroPage from "./pages/tv5/MacroPage.jsx";
 
 export const ROUTES = [
-  // Lõi (TV1)
-  { path: "/", element: <Home />, minRole: "guest", label: "Tổng quan" },
+  // Luồng 4 bước chính (Toàn cảnh -> Ngành -> Dự báo AI -> Cổ phiếu)
+  {
+    path: "/",
+    element: <Home />,
+    minRole: "guest",
+    label: "Tổng quan",
+    group: "workflow",
+    step: 1,
+    icon: "compass",
+    hint: "Bức tranh 60 giây & điểm nhấn phiên",
+  },
+  {
+    path: "/sectors",
+    element: <SectorsPage />,
+    minRole: "investor",
+    label: "Phân tích ngành",
+    group: "workflow",
+    step: 2,
+    icon: "layers",
+    hint: "Bản đồ nhiệt & luân chuyển 19 ngành",
+  },
+  {
+    path: "/forecast",
+    element: <ForecastPage />,
+    minRole: "investor",
+    label: "Dự báo",
+    group: "workflow",
+    step: 3,
+    icon: "sparkles",
+    badge: "AI",
+    hint: "Dự báo dòng tiền & giải trình lý do",
+  },
+  {
+    path: "/stocks",
+    element: <StocksPage />,
+    minRole: "investor",
+    label: "Cổ phiếu",
+    group: "workflow",
+    step: 4,
+    icon: "trending",
+    hint: "Sàng lọc mã gom/xả & hồ sơ 360°",
+  },
+  { path: "/stocks/:symbol", element: <StockDetailPage />, minRole: "investor" },
+
+  // Bối cảnh & BI chuyên sâu
+  {
+    path: "/macro",
+    element: <MacroPage />,
+    minRole: "investor",
+    label: "Vĩ mô",
+    group: "context",
+    icon: "globe",
+    hint: "Tỷ giá, DXY, lãi suất & tương quan",
+  },
+  {
+    path: "/news",
+    element: <NewsPage />,
+    minRole: "guest",
+    label: "Tin tức",
+    group: "context",
+    icon: "newspaper",
+    hint: "Tin thị trường & điểm cảm xúc",
+  },
+  {
+    path: "/dashboard",
+    element: <Dashboard />,
+    minRole: "investor",
+    label: "Luân chuyển ngành",
+    group: "context",
+    icon: "chart",
+    badge: "BI",
+    hint: "Báo cáo Superset đa chiều",
+  },
+
+  // Cá nhân & Quản trị
+  {
+    path: "/account",
+    element: <Account />,
+    minRole: "investor",
+    label: "Tài khoản",
+    group: "personal",
+    icon: "user",
+    hint: "Danh sách theo dõi & cảnh báo",
+  },
+  {
+    path: "/admin",
+    element: <Admin />,
+    minRole: "admin",
+    label: "Quản trị",
+    group: "admin",
+    icon: "shield",
+    hint: "ETL, chất lượng dữ liệu & mô hình",
+  },
+
+  // Xác thực
   { path: "/login", element: <Login />, minRole: "guest" },
   { path: "/register", element: <Register />, minRole: "guest" },
-  { path: "/dashboard", element: <Dashboard />, minRole: "investor", label: "Luân chuyển ngành" },
-  { path: "/admin", element: <Admin />, minRole: "admin", label: "Quản trị" },
-  // TV2: mã cổ phiếu, theo dõi, cảnh báo
-  { path: "/stocks", element: <StocksPage />, minRole: "investor", label: "Cổ phiếu" },
-  { path: "/stocks/:symbol", element: <StockDetailPage />, minRole: "investor" },
-  // TV3: thị trường và ngành
-  { path: "/sectors", element: <SectorsPage />, minRole: "investor", label: "Phân tích ngành" },
-  // TV4: dự báo, tài khoản
-  { path: "/forecast", element: <ForecastPage />, minRole: "investor", label: "Dự báo" },
-  { path: "/account", element: <Account />, minRole: "investor", label: "Tài khoản" },
-  // TV5: tin tức, vĩ mô
-  { path: "/news", element: <NewsPage />, minRole: "guest", label: "Tin tức" },
-  { path: "/macro", element: <MacroPage />, minRole: "investor", label: "Vĩ mô" },
 ];
 
 export const NAV_ITEMS = ROUTES.filter((r) => r.label);
