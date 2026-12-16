@@ -679,6 +679,9 @@ def test_nhat_ky_chat_luong_du_lieu_cho_quan_tri(client, admin):
 
 # ---------------- Chatbot trên dữ liệu thật ----------------
 def hoi(client, user, message):
+    from app.routers.tv2.chat import _RATE
+
+    _RATE.clear()  # nhiều câu hỏi liên tiếp của cùng một người không bị giới hạn 20 lượt/phút làm lệch kết quả
     r = client.post("/api/chat", headers=user["headers"], json={"message": message})
     assert r.status_code == 200, r.text
     return r.json()
@@ -733,6 +736,34 @@ def test_chat_top_ban_rong_khac_top_mua_rong(client, investor):
     ban = hoi(client, investor, "top cổ phiếu khối ngoại bán ròng")["answer"]
     assert "mua ròng" in mua and "bán ròng" in ban and mua != ban
     assert "+" in mua and "(-" in ban  # mua ròng toàn số dương, bán ròng toàn số âm
+
+
+def test_chat_doc_so_phien_trong_cau_hoi_va_khop_kho(client, investor):
+    with get_engine().connect() as conn:
+        expected = float(conn.execute(text("""
+            SELECT sum(net_value_bn) FROM dw.ds_stock_flow_daily
+            WHERE symbol='VNM' AND investor_type='FOREIGN'
+              AND trade_date IN (SELECT DISTINCT trade_date FROM dw.ds_stock_flow_daily ORDER BY trade_date DESC LIMIT 5)
+        """)).scalar_one())
+    body = hoi(client, investor, "khối ngoại mua bán ròng VNM 5 phiên")
+    assert "5 phiên gần nhất" in body["answer"]
+    m = re.search(r"khối ngoại: ([+-][\d,]+\.\d)", body["answer"])
+    assert m, body["answer"]
+    assert abs(float(m.group(1).replace(",", "")) - expected) < 0.06
+    # không nêu số thì mặc định 30 ngày lịch, và con số phải khác
+    mac_dinh = hoi(client, investor, "khối ngoại VNM")["answer"]
+    assert "30 ngày gần nhất" in mac_dinh and mac_dinh != body["answer"]
+
+
+def test_chat_tuan_truoc_va_so_luong_top_va_tin(client, investor):
+    a = hoi(client, investor, "khối ngoại VNM tuần trước")["answer"]
+    assert "tuần bắt đầu" in a and "30 ngày" not in a
+    top = hoi(client, investor, "top 3 mã khối ngoại mua ròng 5 phiên")["answer"]
+    assert top.startswith("Top 3 mã") and "5 phiên gần nhất" in top and top.count("tỷ)") == 3
+    tin = hoi(client, investor, "cho tôi 3 tin mới nhất về VNM")
+    assert tin["answer"].startswith("Tin mới nhất về VNM") and len(tin["sources"]) == 3
+    nganh = hoi(client, investor, "tuần trước khối ngoại mua ròng ngành nào")["answer"]
+    assert "tuần bắt đầu" in nganh and "phiên)" in nganh
 
 
 # ---------------- Contract ----------------
