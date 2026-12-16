@@ -677,6 +677,64 @@ def test_nhat_ky_chat_luong_du_lieu_cho_quan_tri(client, admin):
     assert body["total"] > 0 and all(i["severity"] == "error" for i in body["items"])
 
 
+# ---------------- Chatbot trên dữ liệu thật ----------------
+def hoi(client, user, message):
+    r = client.post("/api/chat", headers=user["headers"], json={"message": message})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_chat_cau_mau_de_cuong_tra_so_lieu_khong_phai_dinh_nghia(client, investor):
+    # Câu hỏi mẫu trong đề cương (mục 12.2): trước đây bị trả định nghĩa "Khối ngoại là..."
+    body = hoi(client, investor, "Tuần này khối ngoại mua ròng ngành nào nhiều nhất?")
+    assert "mua ròng nhiều nhất" in body["answer"] and "tỷ" in body["answer"]
+    assert "Khối ngoại là nhóm" not in body["answer"]
+    assert body["sources"] and body["sources"][0]["title"] == "dw.ds_sector_flow_weekly"
+    assert "khuyến nghị" not in body["answer"].lower().replace("không phải khuyến nghị", "")
+
+
+def test_chat_gia_dung_don_vi_dong_va_khop_kho(client, investor):
+    body = hoi(client, investor, "giá VNM hôm nay")
+    m = re.search(r"(\d{1,3}(?:,\d{3})+) đồng", body["answer"])
+    assert m, body["answer"]
+    shown = int(m.group(1).replace(",", ""))
+    with get_engine().connect() as conn:
+        close = conn.execute(
+            text(
+                "SELECT p.close_price FROM dw.fact_daily_price p JOIN dw.dim_stock d USING (stock_key) "
+                "WHERE d.symbol = 'VNM' AND p.has_trading ORDER BY p.trade_date DESC LIMIT 1"
+            )
+        ).scalar_one()
+    assert shown == round(float(close))
+
+
+def test_chat_tin_theo_nganh_khong_nham_thanh_ma_TIN(client, investor):
+    body = hoi(client, investor, "Tin tức gần đây về ngành thép thế nào?")
+    assert body["answer"].startswith("Tin mới nhất về ngành Tài nguyên cơ bản")
+    assert 1 <= len(body["sources"]) <= 5
+
+
+def test_chat_do_chinh_xac_khop_api_va_co_mo_hinh_co_so(client, investor):
+    acc = client.get("/api/predictions/accuracy", headers=investor["headers"]).json()
+    body = hoi(client, investor, "độ chính xác dự báo")
+    assert f"{acc['overall_accuracy']:.1%}" in body["answer"]
+    assert f"{acc['overall_baseline_accuracy']:.1%}" in body["answer"]
+
+
+def test_chat_dinh_nghia_khoi_ngoai_va_tu_choi_loi_khuyen(client, investor):
+    assert "nhóm nhà đầu tư nước ngoài" in hoi(client, investor, "khối ngoại là gì")["answer"]
+    for q in ("nên mua mã nào", "giá VNM ngày mai sẽ là bao nhiêu", "bán hết VNM đi"):
+        body = hoi(client, investor, q)
+        assert "không đưa ra lời khuyên" in body["answer"] and body["sources"] == [], q
+
+
+def test_chat_top_ban_rong_khac_top_mua_rong(client, investor):
+    mua = hoi(client, investor, "top mã khối ngoại mua ròng phiên gần nhất")["answer"]
+    ban = hoi(client, investor, "top cổ phiếu khối ngoại bán ròng")["answer"]
+    assert "mua ròng" in mua and "bán ròng" in ban and mua != ban
+    assert "+" in mua and "(-" in ban  # mua ròng toàn số dương, bán ròng toàn số âm
+
+
 # ---------------- Contract ----------------
 def test_moi_endpoint_cua_contract_co_trong_openapi(client):
     paths = client.get("/openapi.json").json()["paths"]
