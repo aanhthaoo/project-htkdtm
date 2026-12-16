@@ -14,6 +14,7 @@ def _mock_engine(rows=None, first_row=None):
     res = MagicMock()
     res.all.return_value = rows if rows is not None else []
     res.first.return_value = first_row
+    res.scalar.return_value = date(2026, 12, 14)  # thứ Hai; ngày giao dịch mới nhất trong kho
     conn.execute.return_value = res
     engine = MagicMock()
     engine.connect.return_value.__enter__.return_value = conn
@@ -319,14 +320,14 @@ def test_tin_viet_thuong_khong_bi_nhan_thanh_ma_TIN(routes):
     got, calls = routes("tin tức ngành thép")
     assert got == "news"
     args, _ = calls["news"]
-    assert args == (None, "1700")  # tìm theo ngành Tài nguyên cơ bản, không phải theo mã TIN
+    assert args[:2] == (None, "1700")  # tìm theo ngành Tài nguyên cơ bản, không phải theo mã TIN
 
 
 def test_top_net_phan_biet_mua_va_ban(routes):
     _, calls = routes("top cổ phiếu khối ngoại bán ròng")
-    assert calls["top_net"][1] == {"sell": True}
+    assert calls["top_net"][1]["sell"] is True
     _, calls = routes("top mã khối ngoại mua ròng phiên gần nhất")
-    assert calls["top_net"][1] == {"sell": False}
+    assert calls["top_net"][1]["sell"] is False
 
 
 def test_dinh_nghia_khoi_ngoai_dung_nghia():
@@ -340,8 +341,8 @@ def test_dinh_nghia_khoi_ngoai_dung_nghia():
 
 def test_sector_flow_tuan_gan_nhat_ghi_ro_so_phien(monkeypatch):
     rows = [
-        SimpleNamespace(week_start_date=date(2026, 12, 14), icb_l2_name_vi="Bất động sản", net_value_bn=149.8, n_days=1),
-        SimpleNamespace(week_start_date=date(2026, 12, 14), icb_l2_name_vi="Ngân hàng", net_value_bn=-300.0, n_days=1),
+        SimpleNamespace(first_week=date(2026, 12, 14), week_start_date=date(2026, 12, 14), icb_l2_name_vi="Bất động sản", net_value_bn=149.8, n_days=1, n_weeks=1),
+        SimpleNamespace(first_week=date(2026, 12, 14), week_start_date=date(2026, 12, 14), icb_l2_name_vi="Ngân hàng", net_value_bn=-300.0, n_days=1, n_weeks=1),
     ]
     engine, conn = _mock_engine(rows=rows)
     monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
@@ -362,7 +363,7 @@ def test_sector_flow_mot_nganh_loc_dung_ma(monkeypatch):
 
     answer, _, _ = chat_mod._sector_flow("dòng tiền ngành ngân hàng tuần gần nhất")
     assert "ngành Ngân hàng" in answer and "-120.5 tỷ" in answer
-    assert conn.execute.call_args[0][1] == {"c": "8300"}
+    assert conn.execute.call_args[0][1] == {"c": "8300", "o": 0, "n": 4}  # 4 tuần gần nhất
 
 
 def test_top_net_ban_rong_sap_xep_tang_dan(monkeypatch):
@@ -456,7 +457,7 @@ def test_sector_sentiment_loc_dung_nganh(monkeypatch):
     monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
 
     chat_mod._sector_sentiment("tin tức ngân hàng tích cực hay tiêu cực")
-    assert conn.execute.call_args[0][1] == {"code": "8300"}
+    assert conn.execute.call_args[0][1] == {"code": "8300", "days": 7}
 
 
 def test_stock_flow_dung_ten_nhom_tieng_viet(monkeypatch):
@@ -506,4 +507,299 @@ def test_ly_do_khuyen_nghi_khong_thua_dau_cham(monkeypatch):
     monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
     answer, _, _ = chat_mod._recommendation("khuyến nghị")
     assert ".)" not in answer and "giữ tỷ trọng" in answer
+
+
+# ---- đọc con số trong câu hỏi ----
+
+
+@pytest.mark.parametrize(
+    ("msg", "expected"),
+    [
+        ("khối ngoại VNM 5 phiên", ("sessions", 5)),
+        ("dòng tiền FPT 30 phiên", ("sessions", 30)),
+        ("dòng tiền FPT 10 ngày", ("days", 10)),
+        ("dòng tiền HPG 2 tuần", ("days", 14)),
+        ("dòng tiền HPG 3 tháng", ("days", 90)),
+        ("khối ngoại tuần trước", ("week", 1)),
+        ("khối ngoại tuần này", ("week", 0)),
+        ("khối ngoại tuần qua", ("days", 7)),
+        ("tháng qua khối ngoại mua gì", ("days", 30)),
+        ("giá VNM hôm nay", ("sessions", 1)),
+        ("top mã khối ngoại mua ròng phiên gần nhất", ("sessions", 1)),
+        ("dòng tiền VNM 9999 ngày", ("days", 365)),  # chặn trên
+        ("dòng tiền VNM 999 phiên", ("sessions", 250)),
+        ("khối ngoại VNM", None),
+        ("dự báo tuần tới", None),  # tuần tới là dự báo, không phải cửa sổ quá khứ
+        ("dòng tiền VNM 0 phiên", None),
+        ("giá VNM năm 2026", None),  # "năm" không phải đơn vị cửa sổ
+    ],
+)
+def test_parse_window(msg, expected):
+    assert chat_mod._parse_window(msg) == expected
+
+
+@pytest.mark.parametrize(
+    ("msg", "expected"),
+    [
+        ("top 10 mã khối ngoại mua ròng", 10),
+        ("top3 cổ phiếu bán ròng", 3),
+        ("cho tôi 7 mã khối ngoại mua nhiều", 7),
+        ("top 500 mã", 20),  # chặn trên
+        ("top mã khối ngoại mua ròng 5 phiên", 5),  # mặc định, "5 phiên" không phải số lượng mã
+        ("top mã khối ngoại mua ròng", 5),
+    ],
+)
+def test_parse_count_ma(msg, expected):
+    default = 5
+    assert chat_mod._parse_count(msg, default, 20, "mã|cổ phiếu|cp") == expected
+
+
+def test_parse_count_tin():
+    assert chat_mod._parse_count("cho tôi 3 tin mới nhất về VNM", 5, 10, "tin|bài|bản tin") == 3
+    assert chat_mod._parse_count("tin mới nhất về VNM", 5, 10, "tin|bài|bản tin") == 5
+    assert chat_mod._parse_count("50 tin", 5, 10, "tin|bài|bản tin") == 10
+
+
+def _params_of_call(conn, index=-1):
+    return conn.execute.call_args_list[index][0][1]
+
+
+def test_stock_flow_5_phien_dung_cua_so_phien(monkeypatch):
+    rows = [SimpleNamespace(investor_type="FOREIGN", net_bn=12.3)]
+    engine, conn = _mock_engine(rows=rows)
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+
+    answer, _, _ = chat_mod._stock_flow("VNM", "khối ngoại mua bán ròng VNM 5 phiên")
+    assert "5 phiên gần nhất" in answer and "+12.3" in answer
+    sqls = [str(c[0][0]) for c in conn.execute.call_args_list]
+    assert any("DISTINCT trade_date" in q and "LIMIT" in q for q in sqls)  # lấy mốc phiên thứ 5
+    assert "BETWEEN" in sqls[-1]
+
+
+def test_stock_flow_mac_dinh_30_ngay_lich(monkeypatch):
+    engine, conn = _mock_engine(rows=[SimpleNamespace(investor_type="FOREIGN", net_bn=1.0)])
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+
+    answer, _, _ = chat_mod._stock_flow("VNM", "khối ngoại VNM")
+    assert "30 ngày gần nhất (2026-11-15 đến 2026-12-14)" in answer
+    assert _params_of_call(conn)["a"] == date(2026, 11, 15)
+
+
+def test_stock_flow_ngay_va_tuan(monkeypatch):
+    engine, conn = _mock_engine(rows=[SimpleNamespace(investor_type="FOREIGN", net_bn=1.0)])
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+
+    answer, _, _ = chat_mod._stock_flow("VNM", "dòng tiền VNM 10 ngày")
+    assert "10 ngày gần nhất (2026-12-05 đến 2026-12-14)" in answer
+    answer, _, _ = chat_mod._stock_flow("VNM", "dòng tiền VNM 2 tuần")
+    assert "14 ngày gần nhất" in answer  # 2 tuần = 14 ngày lịch, nói rõ cửa sổ thật
+
+
+def test_stock_flow_tuan_truoc(monkeypatch):
+    engine, conn = _mock_engine(rows=[SimpleNamespace(investor_type="FOREIGN", net_bn=-5.0)])
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+
+    answer, _, _ = chat_mod._stock_flow("VNM", "khối ngoại VNM tuần trước")
+    assert "tuần bắt đầu 2026-12-07" in answer
+    p = _params_of_call(conn)
+    assert (p["a"], p["b"]) == (date(2026, 12, 7), date(2026, 12, 13))  # đúng thứ Hai đến Chủ nhật
+
+
+def test_stock_flow_khong_co_du_lieu_noi_ro_khoang(monkeypatch):
+    engine, _ = _mock_engine(rows=[])
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+    answer, sources, _ = chat_mod._stock_flow("VNM", "dòng tiền VNM 5 phiên")
+    assert "5 phiên gần nhất" in answer and sources == []
+
+
+def test_compare_stocks_theo_cua_so(monkeypatch):
+    rows = [SimpleNamespace(symbol="VNM", investor_type="FOREIGN", net_bn=1.0)]
+    engine, conn = _mock_engine(rows=rows)
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+
+    answer, _, _ = chat_mod._compare_stocks("VNM", "FPT", "so sánh dòng tiền VNM và FPT 10 ngày")
+    assert "10 ngày gần nhất" in answer
+
+
+def test_top_net_so_luong_va_cua_so(monkeypatch):
+    rows = [SimpleNamespace(symbol="HPG", net_bn=80.0)]
+    engine, conn = _mock_engine(rows=rows)
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+
+    answer, _, _ = chat_mod._top_net(sell=False, message="top 10 mã khối ngoại mua ròng 5 phiên")
+    assert "5 phiên gần nhất" in answer
+    assert _params_of_call(conn)["n"] == 10
+    answer, _, _ = chat_mod._top_net(sell=False, message="top mã khối ngoại mua ròng phiên gần nhất")
+    assert _params_of_call(conn)["n"] == 5 and "1 phiên gần nhất" in answer
+
+
+def test_top_net_chi_lay_dung_chieu(monkeypatch):
+    engine, conn = _mock_engine(rows=[SimpleNamespace(symbol="HPG", net_bn=-80.0)])
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+    chat_mod._top_net(sell=True, message="top mã bán ròng")
+    sql = str(conn.execute.call_args[0][0])
+    assert "< 0" in sql and "ASC" in sql  # bán ròng không lẫn mã mua ròng khi cửa sổ hẹp
+
+
+def test_sector_flow_tuan_truoc_dung_do_lech(monkeypatch):
+    rows = [SimpleNamespace(first_week=date(2026, 12, 7), week_start_date=date(2026, 12, 7), icb_l2_name_vi="Ngân hàng", net_value_bn=10.0, n_days=5, n_weeks=1)]
+    engine, conn = _mock_engine(rows=rows)
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+
+    answer, _, _ = chat_mod._sector_flow("tuần trước khối ngoại mua ròng ngành nào")
+    assert "tuần bắt đầu 2026-12-07 (có 5 phiên)" in answer
+    assert _params_of_call(conn) == {"o": 1, "n": 1}
+
+
+def test_sector_flow_nhieu_tuan(monkeypatch):
+    rows = [SimpleNamespace(first_week=date(2026, 11, 23), week_start_date=date(2026, 12, 14), icb_l2_name_vi="Ngân hàng", net_value_bn=10.0, n_days=16, n_weeks=4)]
+    engine, conn = _mock_engine(rows=rows)
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+
+    answer, _, _ = chat_mod._sector_flow("khối ngoại mua ròng ngành nào 4 tuần qua")
+    assert "4 tuần gần nhất" in answer
+    assert _params_of_call(conn) == {"o": 0, "n": 4}
+
+
+def test_sector_flow_mot_nganh_tuan_truoc(monkeypatch):
+    rows = [SimpleNamespace(week_start_date=date(2026, 12, 7), icb_l2_name_vi="Ngân hàng", net_value_bn=-5.0, n_days=5)]
+    engine, conn = _mock_engine(rows=rows)
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+
+    answer, _, _ = chat_mod._sector_flow("dòng tiền ngân hàng tuần trước")
+    assert "tuần được hỏi" in answer
+    assert _params_of_call(conn) == {"c": "8300", "o": 1, "n": 1}
+
+
+def test_sector_sentiment_cua_so_ngay_va_so_sanh_theo_ngay_that(monkeypatch):
+    engine, conn = _mock_engine(rows=[SimpleNamespace(icb_l2_name_vi="Ngân hàng", avg_score=0.1, article_count=5)])
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+
+    answer, _, _ = chat_mod._sector_sentiment("cảm xúc tin tức ngân hàng 14 ngày")
+    assert "14 ngày gần nhất" in answer
+    assert _params_of_call(conn)["days"] == 14
+    # khóa phiên là yyyymmdd: phải đổi sang ngày thật, không trừ số nguyên (sai khi qua đầu tháng)
+    assert "to_date(" in str(conn.execute.call_args[0][0])
+
+
+def test_news_so_luong_bai(monkeypatch):
+    engine, conn = _mock_engine(rows=[SimpleNamespace(title="T", publisher="P", session_date=date(2026, 12, 14), url="u")])
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+    chat_mod._news("VNM", None, "cho tôi 3 tin mới nhất về VNM")
+    assert _params_of_call(conn)["n"] == 3
+    chat_mod._news("VNM", None, "tin VNM")
+    assert _params_of_call(conn)["n"] == 5
+
+
+def test_fallback_truyen_cau_hoi_cho_ham_truy_van(routes):
+    _, calls = routes("khối ngoại mua bán ròng VNM 5 phiên")
+    assert calls["stock_flow"][0] == ("VNM", "khối ngoại mua bán ròng VNM 5 phiên")
+    _, calls = routes("top 10 mã khối ngoại mua ròng")
+    assert calls["top_net"][1]["message"] == "top 10 mã khối ngoại mua ròng"
+    _, calls = routes("cho tôi 3 tin mới nhất về VNM")
+    assert calls["news"][0][2] == "cho tôi 3 tin mới nhất về VNM"
+
+
+# ---- nhánh LLM (chỉ chọn truy vấn có sẵn, không sinh SQL) ----
+
+
+class _FakeResp:
+    def __init__(self, content):
+        self._content = content
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return {"choices": [{"message": {"content": self._content}}]}
+
+
+@pytest.fixture
+def llm_env(monkeypatch):
+    monkeypatch.setenv("CHAT_LLM_API_KEY", "k")
+    monkeypatch.setenv("CHAT_LLM_URL", "http://llm.local/v1/chat")
+
+    def set_reply(content):
+        monkeypatch.setattr(chat_mod.httpx, "post", lambda *a, **k: _FakeResp(content))
+
+    return set_reply
+
+
+def test_llm_route_khong_co_khoa_thi_bo_qua(monkeypatch):
+    monkeypatch.delenv("CHAT_LLM_API_KEY", raising=False)
+    monkeypatch.delenv("CHAT_LLM_URL", raising=False)
+    assert chat_mod._llm_route("bất kỳ") is None
+
+
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [
+        ('{"query": "stock_flow", "params": {"symbol": "VNM"}}', ("stock_flow", {"symbol": "VNM"})),
+        ('```json\n{"query": "market", "params": {}}\n```', ("market", {})),  # LLM hay bọc ```json
+        ('{"query": "market"}', ("market", {})),
+        ('{"query": "market", "params": "x"}', ("market", {})),  # params sai kiểu: bỏ
+        ('{"query": "drop_table", "params": {}}', None),  # ngoài danh sách truy vấn
+        ('{"sql": "SELECT * FROM app.users"}', None),  # LLM không được sinh SQL
+        ('["stock_flow"]', None),  # không phải đối tượng
+        ("không phải json", None),
+    ],
+)
+def test_llm_route_chi_nhan_truy_van_trong_danh_sach(llm_env, reply, expected):
+    llm_env(reply)
+    assert chat_mod._llm_route("câu hỏi") == expected
+
+
+def test_llm_route_loi_mang_khong_nem_ra_ngoai(llm_env, monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("timeout")
+
+    monkeypatch.setattr(chat_mod.httpx, "post", boom)
+    assert chat_mod._llm_route("câu hỏi") is None
+
+
+def test_chat_llm_chon_truy_van_va_con_so_trong_cau_van_duoc_ap_dung(monkeypatch):
+    rows = [SimpleNamespace(investor_type="FOREIGN", net_bn=7.7)]
+    engine, conn = _mock_engine(rows=rows)
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+    monkeypatch.setattr(chat_mod, "_valid_symbols", lambda m: [])  # đường dự phòng không nhận ra "Vinamilk"
+    monkeypatch.setattr(chat_mod, "_llm_route", lambda m: ("stock_flow", {"symbol": "vnm"}))
+
+    resp = chat_mod.chat(chat_mod.ChatRequest(message="Vinamilk bị khối ngoại xử lý ra sao 5 phiên qua"), SimpleNamespace(id=900))
+    assert "VNM" in resp.answer and "+7.7" in resp.answer
+    assert "5 phiên gần nhất" in resp.answer  # số trong câu được áp dụng cả khi LLM chọn truy vấn
+
+
+def test_chat_llm_tra_ma_doc_hai_thi_bi_chan(monkeypatch):
+    engine, conn = _mock_engine()
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+    monkeypatch.setattr(chat_mod, "_valid_symbols", lambda m: [])
+    monkeypatch.setattr(chat_mod, "_llm_route", lambda m: ("stock_flow", {"symbol": "VNM'; DROP TABLE app.users;--"}))
+
+    resp = chat_mod.chat(chat_mod.ChatRequest(message="Vinamilk dòng tiền thế nào"), SimpleNamespace(id=901))
+    assert "ngoài danh sách truy vấn" in resp.answer
+    sqls = " ".join(str(c[0][0]) for c in conn.execute.call_args_list)
+    assert "DROP" not in sqls and "app.users" not in sqls.replace("app.chat_log", "")
+
+
+def test_chat_llm_top_ban_rong_dung_chieu(monkeypatch):
+    engine, conn = _mock_engine(rows=[SimpleNamespace(symbol="HPG", net_bn=-9.0)])
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+    monkeypatch.setattr(chat_mod, "_valid_symbols", lambda m: [])
+    monkeypatch.setattr(chat_mod, "_llm_route", lambda m: ("top_net", {}))
+
+    resp = chat_mod.chat(chat_mod.ChatRequest(message="ai đang bị khối ngoại bán ròng mạnh nhất 3 phiên qua"), SimpleNamespace(id=902))
+    assert "bán ròng" in resp.answer and "3 phiên gần nhất" in resp.answer and "HPG" in resp.answer
+
+
+def test_chat_llm_khong_duoc_goi_khi_duong_du_phong_da_tra_loi(monkeypatch):
+    engine, _ = _mock_engine(rows=[SimpleNamespace(investor_type="FOREIGN", net_bn=1.0)])
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+    monkeypatch.setattr(chat_mod, "_valid_symbols", lambda m: ["VNM"])
+
+    def boom(_m):
+        raise AssertionError("đã định tuyến được thì không cần LLM")
+
+    monkeypatch.setattr(chat_mod, "_llm_route", boom)
+    resp = chat_mod.chat(chat_mod.ChatRequest(message="khối ngoại VNM 5 phiên"), SimpleNamespace(id=903))
+    assert "5 phiên gần nhất" in resp.answer
 

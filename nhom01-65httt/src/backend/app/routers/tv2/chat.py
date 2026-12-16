@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import re
 import time
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 import httpx
@@ -136,6 +136,67 @@ def _match_sector(message: str) -> str | None:
     return best[1] if best else None
 
 
+# ---- Đọc con số trong câu hỏi: khoảng thời gian ("5 phiên", "2 tuần", "tuần trước") và số lượng ("top 10") ----
+MAX_SESSIONS = 250
+MAX_DAYS = 365
+DEFAULT_DAYS = 30
+
+
+def _parse_window(message: str) -> tuple[str, int] | None:
+    """Khoảng thời gian người dùng yêu cầu: ("sessions", n) | ("days", n) | ("week", độ lệch tuần). None = mặc định."""
+    m = message.lower()
+    mt = re.search(r"(?<!\d)(\d{1,6})\s*(phiên|ngày|tuần|tháng|quý)(?!\w)", m)
+    if mt:
+        n, unit = int(mt.group(1)), mt.group(2)
+        if n < 1:
+            return None
+        if unit == "phiên":
+            return "sessions", min(n, MAX_SESSIONS)
+        factor = {"ngày": 1, "tuần": 7, "tháng": 30, "quý": 90}[unit]
+        return "days", min(n * factor, MAX_DAYS)
+    if re.search(r"tuần\s+(trước|rồi|vừa rồi)", m):
+        return "week", 1
+    if re.search(r"tuần\s+(này|nay)", m):
+        return "week", 0
+    if re.search(r"tuần\s+qua", m):
+        return "days", 7
+    if re.search(r"(tháng|quý)\s+(qua|này|vừa rồi)", m):
+        return "days", 90 if "quý" in m else 30
+    if re.search(r"hôm nay|phiên\s+(gần nhất|vừa rồi|cuối|mới nhất)", m):
+        return "sessions", 1
+    return None
+
+
+def _parse_count(message: str, default: int, maximum: int, nouns: str) -> int:
+    """Số lượng kết quả ("top 10", "10 mã", "3 tin") bị chặn trong [1, maximum]."""
+    m = message.lower()
+    mt = re.search(r"top\s*(\d{1,3})(?!\d)", m) or re.search(rf"(?<!\d)(\d{{1,3}})\s*(?:{nouns})(?!\w)", m)
+    if not mt:
+        return default
+    return max(1, min(int(mt.group(1)), maximum))
+
+
+def _flow_bounds(conn, message: str) -> tuple[date, date, str] | None:
+    """(từ ngày, đến ngày, mô tả) của cửa sổ dòng tiền theo câu hỏi; mặc định 30 ngày lịch gần nhất."""
+    end = conn.execute(text("SELECT max(trade_date) FROM dw.ds_stock_flow_daily")).scalar()
+    if end is None:
+        return None
+    kind, n = _parse_window(message) or ("days", DEFAULT_DAYS)
+    if kind == "sessions":
+        start = conn.execute(
+            text("SELECT min(d) FROM (SELECT DISTINCT trade_date d FROM dw.ds_stock_flow_daily ORDER BY d DESC LIMIT :n) t"),
+            {"n": n},
+        ).scalar()
+        return start, end, f"{n} phiên gần nhất ({start} đến {end})"
+    if kind == "week":
+        monday = end - timedelta(days=end.weekday() + 7 * n)
+        stop = min(monday + timedelta(days=6), end)
+        note = f", mới có dữ liệu đến {end}" if stop == end and end.weekday() < 4 else ""
+        return monday, stop, f"tuần bắt đầu {monday}{note}"
+    start = end - timedelta(days=n - 1)
+    return start, end, f"{n} ngày gần nhất ({start} đến {end})"
+
+
 def _stock_price(symbol: str) -> tuple[str, list[ChatSource], str]:
     with get_engine().connect() as conn:
         row = conn.execute(text("""
@@ -154,34 +215,45 @@ def _stock_price(symbol: str) -> tuple[str, list[ChatSource], str]:
     return answer, [ChatSource(title="dw.fact_daily_price; dw.dim_stock")], "stock_price"
 
 
-def _stock_flow(symbol: str) -> tuple[str, list[ChatSource], str]:
+def _stock_flow(symbol: str, message: str = "") -> tuple[str, list[ChatSource], str]:
     with get_engine().connect() as conn:
-        rows = conn.execute(text("""
-            SELECT investor_type, sum(net_value_bn) AS net_bn
-            FROM dw.ds_stock_flow_daily
-            WHERE symbol=:s AND trade_date >= (SELECT max(trade_date) FROM dw.ds_stock_flow_daily)-29
-            GROUP BY investor_type ORDER BY investor_type
-        """), {"s": symbol}).all()
+        bounds = _flow_bounds(conn, message)
+        rows = []
+        if bounds:
+            rows = conn.execute(text("""
+                SELECT investor_type, sum(net_value_bn) AS net_bn
+                FROM dw.ds_stock_flow_daily
+                WHERE symbol=:s AND trade_date BETWEEN :a AND :b
+                GROUP BY investor_type ORDER BY investor_type
+            """), {"s": symbol, "a": bounds[0], "b": bounds[1]}).all()
     if not rows:
-        return f"Không có dữ liệu dòng tiền 30 ngày gần nhất của {symbol}.", [], "stock_flow"
+        return f"Không có dữ liệu dòng tiền của {symbol} trong khoảng {bounds[2] if bounds else 'yêu cầu'}.", [], "stock_flow"
     parts = [f"{INVESTOR_VI.get(r.investor_type, r.investor_type)}: {float(r.net_bn):+,.1f} tỷ đồng" for r in rows]
-    return f"Dòng tiền ròng {symbol} tích lũy 30 ngày gần nhất: " + "; ".join(parts), [ChatSource(title="dw.ds_stock_flow_daily")], "stock_flow"
+    return f"Dòng tiền ròng {symbol} tích lũy {bounds[2]}: " + "; ".join(parts), [ChatSource(title="dw.ds_stock_flow_daily")], "stock_flow"
 
 
-def _top_net(sell: bool = False) -> tuple[str, list[ChatSource], str]:
+def _top_net(sell: bool = False, message: str = "") -> tuple[str, list[ChatSource], str]:
     order = "ASC" if sell else "DESC"  # hằng số cố định, không lấy từ người dùng
+    cmp = "<" if sell else ">"
+    limit = _parse_count(message, 5, 20, "mã|cổ phiếu|cp")
     with get_engine().connect() as conn:
+        bounds = _flow_bounds(conn, message) if _parse_window(message) else None
+        if bounds is None:  # mặc định: phiên gần nhất
+            start = end = conn.execute(text("SELECT max(trade_date) FROM dw.ds_stock_flow_daily")).scalar()
+            label = f"phiên {end}"
+        else:
+            start, end, label = bounds
         rows = conn.execute(text(f"""
-            WITH latest AS (SELECT max(trade_date) AS d FROM dw.ds_stock_flow_daily)
-            SELECT symbol, sum(net_value_bn) AS net_bn, max(latest.d) AS d
-            FROM dw.ds_stock_flow_daily, latest
-            WHERE investor_type='FOREIGN' AND trade_date=latest.d
-            GROUP BY symbol ORDER BY net_bn {order} LIMIT 5
-        """)).all()
-    if not rows:
-        return "Chưa có dữ liệu top mã khối ngoại.", [], "top_net"
+            SELECT symbol, sum(net_value_bn) AS net_bn
+            FROM dw.ds_stock_flow_daily
+            WHERE investor_type='FOREIGN' AND trade_date BETWEEN :a AND :b
+            GROUP BY symbol HAVING sum(net_value_bn) {cmp} 0
+            ORDER BY net_bn {order} LIMIT :n
+        """), {"a": start, "b": end, "n": limit}).all()
     kind = "bán" if sell else "mua"
-    answer = f"Top mã khối ngoại {kind} ròng phiên {rows[0].d}: " + ", ".join(
+    if not rows:
+        return f"Chưa có dữ liệu top mã khối ngoại {kind} ròng ({label}).", [], "top_net"
+    answer = f"Top {len(rows)} mã khối ngoại {kind} ròng {label}: " + ", ".join(
         f"{r.symbol} ({float(r.net_bn):+,.1f} tỷ)" for r in rows
     )
     return answer, [ChatSource(title="dw.ds_stock_flow_daily")], "top_net"
@@ -190,34 +262,49 @@ def _top_net(sell: bool = False) -> tuple[str, list[ChatSource], str]:
 def _sector_flow(message: str) -> tuple[str, list[ChatSource], str]:
     """Dòng tiền ròng THỰC TẾ của khối ngoại theo ngành (không phải dự báo)."""
     code = _match_sector(message)
+    kind, n = _parse_window(message) or ("week", 0)
+    # Dữ liệu theo tuần: quy mọi cách hỏi về độ lệch tuần (offset) hoặc số tuần gần nhất (n_weeks)
+    offset = n if kind == "week" else 0
+    n_weeks = 4 if kind == "week" else max(1, -(-n // 7) if kind == "days" else -(-n // 5))
+    n_weeks = min(n_weeks, 26)
     with get_engine().connect() as conn:
         if code:
             rows = conn.execute(text("""
                 SELECT week_start_date, icb_l2_name_vi, net_value_bn, n_days
                 FROM dw.ds_sector_flow_weekly
                 WHERE investor_type='FOREIGN' AND icb_l2_code=:c
-                ORDER BY week_start_date DESC LIMIT 4
-            """), {"c": code}).all()
+                ORDER BY week_start_date DESC OFFSET :o LIMIT :n
+            """), {"c": code, "o": offset if kind == "week" else 0, "n": 1 if kind == "week" and n == 1 else n_weeks}).all()
         else:
             rows = conn.execute(text("""
-                SELECT week_start_date, icb_l2_name_vi, net_value_bn, n_days
-                FROM dw.ds_sector_flow_weekly
-                WHERE investor_type='FOREIGN'
-                  AND week_start_date=(SELECT max(week_start_date) FROM dw.ds_sector_flow_weekly WHERE investor_type='FOREIGN')
-                ORDER BY net_value_bn DESC
-            """)).all()
+                WITH weeks AS (
+                    SELECT DISTINCT week_start_date FROM dw.ds_sector_flow_weekly WHERE investor_type='FOREIGN'
+                    ORDER BY week_start_date DESC OFFSET :o LIMIT :n
+                )
+                SELECT min(f.week_start_date) AS first_week, max(f.week_start_date) AS week_start_date,
+                       f.icb_l2_name_vi, sum(f.net_value_bn) AS net_value_bn, sum(f.n_days) AS n_days,
+                       count(DISTINCT f.week_start_date) AS n_weeks
+                FROM dw.ds_sector_flow_weekly f JOIN weeks w USING (week_start_date)
+                WHERE f.investor_type='FOREIGN'
+                GROUP BY f.icb_l2_name_vi ORDER BY net_value_bn DESC
+            """), {"o": offset, "n": 1 if kind == "week" else n_weeks}).all()
     source = [ChatSource(title="dw.ds_sector_flow_weekly")]
     if not rows:
-        return "Chưa có dữ liệu dòng tiền khối ngoại theo ngành.", [], "sector_flow"
+        return "Chưa có dữ liệu dòng tiền khối ngoại theo ngành cho khoảng thời gian này.", [], "sector_flow"
     if code:
         parts = [f"tuần {r.week_start_date} ({int(r.n_days)} phiên): {float(r.net_value_bn):+,.1f} tỷ" for r in rows]
-        return f"Khối ngoại ròng ngành {rows[0].icb_l2_name_vi}, các tuần gần nhất: " + "; ".join(parts), source, "sector_flow"
-    week, days = rows[0].week_start_date, int(rows[0].n_days)
-    buy = [r for r in rows if float(r.net_value_bn) > 0][:5]
-    sell = [r for r in reversed(rows) if float(r.net_value_bn) < 0][:3]
+        return f"Khối ngoại ròng ngành {rows[0].icb_l2_name_vi}, {'tuần được hỏi' if kind == 'week' and n == 1 else 'các tuần gần nhất'}: " + "; ".join(parts), source, "sector_flow"
+    first, last = rows[0].first_week, rows[0].week_start_date
+    weeks_n = int(rows[0].n_weeks)
+    days = max(int(r.n_days) for r in rows) if weeks_n == 1 else None
+    if weeks_n == 1:
+        head = f"Khối ngoại, tuần bắt đầu {last} ({'mới có ' if days and days < 5 else 'có '}{days} phiên): "
+    else:
+        head = f"Khối ngoại, {weeks_n} tuần gần nhất (từ tuần {first} đến tuần {last}): "
+    buy = [r for r in rows if round(float(r.net_value_bn), 1) > 0][:5]  # +0.0 không tính là mua ròng
+    sell = [r for r in reversed(rows) if round(float(r.net_value_bn), 1) < 0][:3]
     fmt = lambda r: f"{r.icb_l2_name_vi} ({float(r.net_value_bn):+,.1f} tỷ)"  # noqa: E731
-    answer = f"Khối ngoại, tuần bắt đầu {week} (mới có {days} phiên): "
-    answer += "mua ròng nhiều nhất: " + (", ".join(fmt(r) for r in buy) or "không có ngành nào")
+    answer = head + "mua ròng nhiều nhất: " + (", ".join(fmt(r) for r in buy) or "không có ngành nào")
     answer += "; bán ròng nhiều nhất: " + (", ".join(fmt(r) for r in sell) or "không có ngành nào") + "."
     return answer, source, "sector_flow"
 
@@ -339,8 +426,8 @@ def _recommendation(message: str = "") -> tuple[str, list[ChatSource], str]:
     return answer, [ChatSource(title="dw.fact_recommendation; dw.dim_sector")], "recommendation"
 
 
-def _news(symbol: str | None, sector: str | None = None) -> tuple[str, list[ChatSource], str]:
-    params: dict[str, Any] = {"n": 5}
+def _news(symbol: str | None, sector: str | None = None, message: str = "") -> tuple[str, list[ChatSource], str]:
+    params: dict[str, Any] = {"n": _parse_count(message, 5, 10, "tin|bài|bản tin")}
     if not symbol and sector:
         params["sector"] = sector
         # Ưu tiên bài có tên ngành ngay trong tiêu đề (in_title): bài chỉ nhắc ngành ở thân bài thường lạc đề.
@@ -381,7 +468,10 @@ def _news(symbol: str | None, sector: str | None = None) -> tuple[str, list[Chat
         return "Chưa có tin tức phù hợp.", [], "news"
     titles = "; ".join(f"{r.title} ({r.publisher}, {r.session_date})" for r in rows)
     sources = [ChatSource(title=f"{r.title} ({r.publisher})", url=r.url) for r in rows]
-    scope = f" về ngành {SECTOR_NAMES[sector]}" if not symbol and sector in SECTOR_NAMES else ""
+    if symbol:
+        scope = f" về {symbol}"
+    else:
+        scope = f" về ngành {SECTOR_NAMES[sector]}" if sector in SECTOR_NAMES else ""
     return f"Tin mới nhất{scope}: " + titles, sources, "news"
 
 
@@ -405,27 +495,29 @@ def _market() -> tuple[str, list[ChatSource], str]:
     return f"Phiên gần nhất {row.trade_date}: VN-Index {float(row.vnindex_close):,.2f}; khối ngoại ròng {float(row.foreign_net_bn or 0):+,.1f} tỷ đồng.", [ChatSource(title="dw.mv_market_daily_kpi")], "market"
 
 
-def _compare_stocks(sym1: str, sym2: str) -> tuple[str, list[ChatSource], str]:
+def _compare_stocks(sym1: str, sym2: str, message: str = "") -> tuple[str, list[ChatSource], str]:
     with get_engine().connect() as conn:
-        rows = conn.execute(
-            text("""
-                SELECT symbol, investor_type, sum(net_value_bn) AS net_bn
-                FROM dw.ds_stock_flow_daily
-                WHERE symbol IN (:s1, :s2)
-                  AND trade_date >= (SELECT max(trade_date) FROM dw.ds_stock_flow_daily) - 29
-                GROUP BY symbol, investor_type
-                ORDER BY symbol, investor_type
-            """),
-            {"s1": sym1, "s2": sym2},
-        ).all()
+        bounds = _flow_bounds(conn, message)
+        rows = []
+        if bounds:
+            rows = conn.execute(
+                text("""
+                    SELECT symbol, investor_type, sum(net_value_bn) AS net_bn
+                    FROM dw.ds_stock_flow_daily
+                    WHERE symbol IN (:s1, :s2) AND trade_date BETWEEN :a AND :b
+                    GROUP BY symbol, investor_type
+                    ORDER BY symbol, investor_type
+                """),
+                {"s1": sym1, "s2": sym2, "a": bounds[0], "b": bounds[1]},
+            ).all()
     if not rows:
-        return f"Không có dữ liệu dòng tiền 30 ngày để so sánh {sym1} và {sym2}.", [], "compare_stocks"
+        return f"Không có dữ liệu dòng tiền để so sánh {sym1} và {sym2} trong khoảng {bounds[2] if bounds else 'yêu cầu'}.", [], "compare_stocks"
     grouped: dict[str, list[str]] = {sym1: [], sym2: []}
     for r in rows:
         grouped.setdefault(r.symbol, []).append(f"{INVESTOR_VI.get(r.investor_type, r.investor_type)}: {float(r.net_bn):+,.1f} tỷ")
     parts = [f"{sym}: {', '.join(vals) if vals else 'chưa có dữ liệu'}" for sym, vals in grouped.items()]
     return (
-        f"So sánh dòng tiền ròng 30 ngày gần nhất ({sym1} vs {sym2}): " + " | ".join(parts),
+        f"So sánh dòng tiền ròng {sym1} và {sym2}, {bounds[2]}: " + " | ".join(parts),
         [ChatSource(title="dw.ds_stock_flow_daily")],
         "compare_stocks",
     )
@@ -433,6 +525,9 @@ def _compare_stocks(sym1: str, sym2: str) -> tuple[str, list[ChatSource], str]:
 
 def _sector_sentiment(message: str) -> tuple[str, list[ChatSource], str]:
     code = _match_sector(message)
+    kind, n = _parse_window(message) or ("days", 7)
+    days = {"days": n, "sessions": -(-n * 7 // 5), "week": 7 * (n + 1)}[kind]
+    days = max(1, min(days, MAX_DAYS))
     with get_engine().connect() as conn:
         rows = conn.execute(text("""
             SELECT s.icb_l2_name_vi,
@@ -441,22 +536,22 @@ def _sector_sentiment(message: str) -> tuple[str, list[ChatSource], str]:
             FROM dw.fact_news_sentiment f
             JOIN dw.dim_sector s ON s.icb_l2_code = f.entity_code AND s.sector_code = s.icb_l2_code || '_NA'
             WHERE f.entity_type = 'SECTOR'
-              AND f.session_date_key >= (
-                  SELECT max(session_date_key) - 7 FROM dw.fact_news_sentiment
-              )
+              AND to_date(f.session_date_key::text, 'YYYYMMDD') >= (
+                  SELECT max(to_date(session_date_key::text, 'YYYYMMDD')) FROM dw.fact_news_sentiment
+              ) - CAST(:days AS integer) + 1
               AND (CAST(:code AS text) IS NULL OR s.icb_l2_code = :code)
             GROUP BY s.icb_l2_name_vi
             ORDER BY article_count DESC, avg_score DESC
             LIMIT 5
-        """), {"code": code}).all()
+        """), {"code": code, "days": days}).all()
     if not rows:
-        return "Chưa có dữ liệu cảm xúc tin tức theo ngành gần đây.", [], "sector_sentiment"
+        return f"Chưa có dữ liệu cảm xúc tin tức theo ngành trong {days} ngày gần nhất.", [], "sector_sentiment"
     parts = [
         f"{r.icb_l2_name_vi}: điểm TB {float(r.avg_score):+.2f} ({int(r.article_count)} bài)"
         for r in rows
     ]
     return (
-        "Cảm xúc tin tức theo ngành gần đây (chỉ có ý nghĩa cùng phiên): " + "; ".join(parts),
+        f"Cảm xúc tin tức theo ngành trong {days} ngày gần nhất (chỉ có ý nghĩa cùng phiên): " + "; ".join(parts),
         [ChatSource(title="dw.fact_news_sentiment; dw.dim_sector")],
         "sector_sentiment",
     )
@@ -560,7 +655,7 @@ def _fallback(message: str) -> tuple[str, list[ChatSource], str] | None:
     asks_definition = any(x in m for x in DEFINITION_WORDS)
 
     if len(syms) >= 2 and any(x in m for x in ("so sánh", "với", "hay", "giữa", "dòng tiền", "và")):
-        return _compare_stocks(syms[0], syms[1])
+        return _compare_stocks(syms[0], syms[1], message)
     if any(x in m for x in ("usd/vnd", "usdvnd", "tỷ giá", "đô la")):
         return _usdvnd()
     if any(x in m for x in ("tín hiệu", "lệch pha", "mismatch", "reversal_up", "reversal_down", "positive_news_outflow", "negative_news_inflow", "đảo chiều")):
@@ -575,11 +670,11 @@ def _fallback(message: str) -> tuple[str, list[ChatSource], str] | None:
 
     if symbol:
         if has_flow:
-            return _stock_flow(symbol)
+            return _stock_flow(symbol, message)
         if any(x in m for x in PRICE_WORDS) or "phiên" in m:
             return _stock_price(symbol)
         if re.search(r"(?<!\w)tin(?!\w)", m):
-            return _news(symbol)
+            return _news(symbol, None, message)
         if any(x in m for x in ("cụm", "nhãn")):
             return _cluster(symbol)
         return None
@@ -592,13 +687,31 @@ def _fallback(message: str) -> tuple[str, list[ChatSource], str] | None:
         return _recommendation(message)
     if has_flow and ("ngành" in m or sector):
         return _sector_flow(message)
-    if has_flow and any(x in m for x in ("top mã", "top cổ phiếu", "mã nào", "cổ phiếu nào", "mã cổ phiếu", "mua ròng nhất", "bán ròng nhất")):
-        return _top_net(sell=any(x in m for x in ("bán ròng", "xả", "bán nhiều")) and "mua ròng" not in m)
+    asks_top_stocks = any(x in m for x in ("mã nào", "cổ phiếu nào", "mã cổ phiếu", "mua ròng nhất", "bán ròng nhất")) or bool(
+        re.search(r"top\s*\d*\s*(mã|cổ phiếu|cp)(?!\w)|(?<!\d)\d{1,3}\s*(mã|cổ phiếu)\s+(khối|có|được|bị)", m)
+    )
+    if has_flow and asks_top_stocks:
+        return _top_net(sell=any(x in m for x in ("bán ròng", "xả", "bán nhiều")) and "mua ròng" not in m, message=message)
     if any(x in m for x in ("vn-index", "vnindex", "phiên gần nhất", "thị trường")):
         return _market()
     if re.search(r"(?<!\w)tin(?!\w)", m) or "tin tức" in m:
-        return _news(None, sector)
+        return _news(None, sector, message)
     return None
+
+
+def _clean_llm_symbol(value: Any) -> str:
+    """Mã do LLM trả về: chỉ nhận chuỗi chữ-số 2 đến 10 ký tự (đã tham số hóa khi truy vấn, đây là lớp chặn thêm)."""
+    sym = value.strip().upper() if isinstance(value, str) else ""
+    return sym if re.fullmatch(r"[A-Z0-9]{2,10}", sym) else ""
+
+
+def _parse_llm_json(content: str) -> Any:
+    """LLM hay bọc JSON trong ```json ... ```: bóc lớp bọc trước khi đọc."""
+    import json
+
+    body = content.strip()
+    fence = re.match(r"^```(?:json)?\s*(.*?)\s*```$", body, re.S)
+    return json.loads(fence.group(1) if fence else body)
 
 
 def _llm_route(message: str) -> tuple[str, dict[str, Any]] | None:
@@ -620,11 +733,11 @@ def _llm_route(message: str) -> tuple[str, dict[str, Any]] | None:
         r = httpx.post(endpoint, headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}, json={"model": model, "messages": [{"role": "user", "content": prompt}], "temperature": 0}, timeout=8)
         r.raise_for_status()
         content = r.json()["choices"][0]["message"]["content"]
-        import json
-        data = json.loads(content)
-        if data.get("query") not in query_names:
+        data = _parse_llm_json(content)
+        if not isinstance(data, dict) or data.get("query") not in query_names:
             return None
-        return data["query"], data.get("params") or {}
+        params = data.get("params")
+        return data["query"], params if isinstance(params, dict) else {}
     except Exception:
         return None
 
@@ -650,18 +763,20 @@ def chat(body: ChatRequest, user: InvestorUser):
         llm = _llm_route(body.message)
         if llm:
             query_name, params = llm
-            symbol = str(params.get("symbol", "")).upper()
+            symbol = _clean_llm_symbol(params.get("symbol")) or _stock_symbol(body.message) or ""
             try:
                 if query_name == "stock_price" and symbol:
                     answer, sources, query_name = _stock_price(symbol)
                 elif query_name == "stock_flow" and symbol:
-                    answer, sources, query_name = _stock_flow(symbol)
+                    answer, sources, query_name = _stock_flow(symbol, body.message)
                 elif query_name == "compare_stocks":
                     pair = _two_stock_symbols(body.message)
                     if pair:
-                        answer, sources, query_name = _compare_stocks(pair[0], pair[1])
+                        answer, sources, query_name = _compare_stocks(pair[0], pair[1], body.message)
                 elif query_name == "top_net":
-                    answer, sources, query_name = _top_net()
+                    m_low = body.message.lower()
+                    sell = any(x in m_low for x in ("bán ròng", "xả", "bán nhiều")) and "mua ròng" not in m_low
+                    answer, sources, query_name = _top_net(sell=sell, message=body.message)
                 elif query_name == "sector_flow":
                     answer, sources, query_name = _sector_flow(body.message)
                 elif query_name == "sector_sentiment":
@@ -675,7 +790,7 @@ def chat(body: ChatRequest, user: InvestorUser):
                 elif query_name == "accuracy":
                     answer, sources, query_name = _accuracy()
                 elif query_name == "news":
-                    answer, sources, query_name = _news(symbol or None, _match_sector(body.message))
+                    answer, sources, query_name = _news(symbol or None, _match_sector(body.message), body.message)
                 elif query_name == "cluster" and symbol:
                     answer, sources, query_name = _cluster(symbol)
                 elif query_name == "market":
