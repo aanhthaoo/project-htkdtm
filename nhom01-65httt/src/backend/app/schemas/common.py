@@ -1,15 +1,11 @@
 """Schema dùng chung. Mọi response trả dự báo/khuyến nghị phải có trường `disclaimer`."""
 
-from typing import Generic, TypeVar
-
 from pydantic import BaseModel, Field
 
 DISCLAIMER = "Thông tin chỉ phục vụ học tập, không phải khuyến nghị đầu tư."
 
-T = TypeVar("T")
 
-
-class Page(BaseModel, Generic[T]):
+class Page[T](BaseModel):
     items: list[T]
     page: int
     page_size: int
