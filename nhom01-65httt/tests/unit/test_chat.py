@@ -1,6 +1,6 @@
 """Unit test cho chatbot TV2 (định tuyến dự phòng và các hàm truy vấn cố định)."""
 
-from datetime import date
+from datetime import date, datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -399,29 +399,101 @@ def test_accuracy_dung_mo_hinh_moi_nhat_va_co_mo_hinh_co_so(monkeypatch):
     assert "task='forecast'" in sql and "lag(" in sql  # lọc đúng mô hình, có đường cơ sở (R7)
 
 
-def test_prediction_mot_nganh_co_xac_suat_va_luu_y_co_so(monkeypatch):
-    rows = [
-        SimpleNamespace(k=20261214, icb_l2_code="8600", icb_l2_name_vi="Bất động sản", predicted_class="INFLOW", prob_inflow=0.71, predicted_net_value_bn=120.0),
-        SimpleNamespace(k=20261214, icb_l2_code="8300", icb_l2_name_vi="Ngân hàng", predicted_class="OUTFLOW", prob_inflow=0.30, predicted_net_value_bn=-60.0),
-    ]
-    engine, _ = _mock_engine(rows=rows)
-    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
-
-    answer, _, qname = chat_mod._prediction("Vì sao ngành ngân hàng được dự báo hút tiền?")
-    assert qname == "prediction"
-    assert "bán ròng" in answer and "Ngân hàng" in answer and "30%" in answer and "xếp hạng 2/2" in answer
-    assert "mô hình cơ sở" in answer and "không phải khuyến nghị đầu tư" in answer
+def _fr(k, code, name, cls, prob, pred, act=None, act_cls=None):
+    return SimpleNamespace(
+        k=k, icb_l2_code=code, icb_l2_name_vi=name, predicted_class=cls, prob_inflow=prob,
+        predicted_net_value_bn=pred, actual_net_value_bn=act, actual_class=act_cls,
+        made_at=datetime(2026, 12, 12, 8, 0),
+    )
 
 
-def test_prediction_tong_quan_liet_ke_nganh_noi_bat(monkeypatch):
-    rows = [
-        SimpleNamespace(k=20261214, icb_l2_code="8600", icb_l2_name_vi="Bất động sản", predicted_class="INFLOW", prob_inflow=0.71, predicted_net_value_bn=120.0),
-        SimpleNamespace(k=20261214, icb_l2_code="8300", icb_l2_name_vi="Ngân hàng", predicted_class="OUTFLOW", prob_inflow=0.30, predicted_net_value_bn=-60.0),
-    ]
-    engine, _ = _mock_engine(rows=rows)
-    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
-    answer, _, _ = chat_mod._prediction("dự báo ngành tuần tới")
-    assert "nghiêng mua ròng ở 1/2 ngành" in answer and "Bất động sản (+120.0 tỷ)" in answer
+# Dữ liệu mô phỏng đúng tình huống ngành Công nghệ thông tin ở kho thật (17/12/2026)
+CNTT = [
+    _fr(20261116, "9500", "Công nghệ thông tin", "OUTFLOW", 0.21, -393.7, -971.2, "OUTFLOW"),
+    _fr(20261123, "9500", "Công nghệ thông tin", "OUTFLOW", 0.17, -422.9, 218.6, "INFLOW"),
+    _fr(20261130, "9500", "Công nghệ thông tin", "OUTFLOW", 0.40, -42.7, 237.1, "INFLOW"),
+    _fr(20261207, "9500", "Công nghệ thông tin", "OUTFLOW", 0.47, 9.4, 589.9, "INFLOW"),  # nhãn và giá trị ngược chiều
+    _fr(20261214, "9500", "Công nghệ thông tin", "INFLOW", 0.59, 63.1, 61.6, "INFLOW"),  # tuần đang diễn ra
+]
+BANK = [
+    _fr(20261207, "8300", "Ngân hàng", "OUTFLOW", 0.30, -60.0, -648.7, "OUTFLOW"),
+    _fr(20261214, "8300", "Ngân hàng", "OUTFLOW", 0.23, -788.7, -673.1, "OUTFLOW"),
+]
+LATEST = date(2026, 12, 14)  # thứ Hai: tuần 12-14 mới có 1 phiên
+SESS = {date(2026, 12, 14): 1, date(2026, 12, 7): 5}
+
+
+def test_parse_forecast_week():
+    assert chat_mod._parse_forecast_week("dự báo tuần 2026-12-14") == ("date", date(2026, 12, 14))
+    assert chat_mod._parse_forecast_week("dự báo ngày 10/12/2026") == ("date", date(2026, 12, 7))  # quy về thứ Hai
+    assert chat_mod._parse_forecast_week("dự báo tuần trước") == ("prev", None)
+    assert chat_mod._parse_forecast_week("dự báo 2026-13-45") == ("bad", None)
+    assert chat_mod._parse_forecast_week("dự báo ngành tuần tới") is None
+
+
+def test_forecast_nganh_giai_thich_du_cac_phan():
+    answer, ok = chat_mod._forecast_answer(CNTT + BANK, "9500", None, LATEST, SESS)
+    assert ok
+    assert "tuần bắt đầu 2026-12-14" in answer and "mua ròng ở ngành Công nghệ thông tin" in answer
+    assert "59%" in answer and "+63.1 tỷ" in answer and "xếp hạng 1/2" in answer
+    assert "Độ tin cậy thấp" in answer  # 59% chỉ cách ngưỡng 50% là 9 điểm
+    # mô hình cơ sở nêu số liệu cụ thể của ngành, không chỉ nhắc chung chung
+    assert "mô hình cơ sở" in answer.lower() and "+589.9 tỷ" in answer and "cùng kết luận với cơ sở" in answer
+    # tuần đang diễn ra: không kết luận đúng/sai
+    assert "chưa kết thúc (mới có 1 phiên" in answer and "chưa thể kết luận" in answer
+    # thành tích và ba tuần gần nhất: nêu cả các lần sai liên tiếp
+    assert "Thành tích của ngành này" in answer and "tuần đã kết thúc" in answer
+    assert "2026-12-07: bán ròng → mua ròng" in answer and "sai" in answer
+    assert "không phải khuyến nghị đầu tư" not in answer  # đã có ở chân câu trả lời
+
+
+def test_forecast_nhan_va_gia_tri_nguoc_chieu_duoc_canh_bao():
+    answer, _ = chat_mod._forecast_answer(CNTT, "9500", ("date", date(2026, 12, 7)), LATEST, SESS)
+    assert "tuần bắt đầu 2026-12-07" in answer
+    assert "ngược chiều" in answer and "bán ròng nhưng giá trị ròng dự báo lại dương" in answer
+    assert "Thực tế của tuần đó: +589.9 tỷ (mua ròng), dự báo sai" in answer
+    assert "chưa kết thúc" not in answer
+    assert "Mô hình khác cơ sở" in answer  # cơ sở dự báo mua ròng (tuần trước mua ròng), mô hình dự báo bán ròng
+
+
+def test_forecast_hoi_tuan_khong_co_thi_noi_ro_va_khong_tra_tuan_khac():
+    answer, ok = chat_mod._forecast_answer(CNTT, "9500", ("date", date(2026, 6, 1)), LATEST, SESS)
+    assert not ok and "Không có dự báo cho tuần bắt đầu 2026-06-01" in answer
+    assert "từ 2026-11-16 đến 2026-12-14" in answer
+    answer, ok = chat_mod._forecast_answer(CNTT, "9500", ("bad", None), LATEST, SESS)
+    assert not ok and "Không đọc được ngày" in answer
+
+
+def test_forecast_tuan_truoc():
+    answer, _ = chat_mod._forecast_answer(CNTT, "9500", ("prev", None), LATEST, SESS)
+    assert "tuần bắt đầu 2026-12-07" in answer
+
+
+def test_forecast_tong_quan_co_mo_hinh_co_so_va_luu_y_tuan_dang_dien_ra():
+    answer, ok = chat_mod._forecast_answer(CNTT + BANK, None, None, LATEST, SESS)
+    assert ok and "nghiêng mua ròng ở 1/2 ngành" in answer and "Công nghệ thông tin (+63.1 tỷ)" in answer
+    assert "cho mua ròng ở 1/2 ngành" in answer  # cơ sở: tuần trước CNTT mua ròng, Ngân hàng bán ròng
+    assert "chưa kết thúc" in answer
+
+
+def test_forecast_nganh_khong_co_du_bao():
+    answer, ok = chat_mod._forecast_answer(BANK, "9500", None, LATEST, SESS)
+    assert not ok and "Chưa có dự báo cho ngành này" in answer
+
+
+def test_forecast_khong_co_du_lieu():
+    answer, ok = chat_mod._forecast_answer([], None, None, LATEST, SESS)
+    assert not ok and answer.startswith("Chưa có dự báo")
+
+
+def test_prediction_noi_day_va_nguon(monkeypatch):
+    monkeypatch.setattr(chat_mod, "_load_forecast_data", lambda: (CNTT + BANK, LATEST, SESS))
+    answer, sources, qname = chat_mod._prediction("Giải thích dự báo tuần 2026-12-14 của ngành Công nghệ thông tin?")
+    assert qname == "prediction" and "Công nghệ thông tin" in answer and sources[0].title.startswith("dw.fact_prediction")
+    answer, sources, _ = chat_mod._prediction("dự báo tuần 2026-06-01 ngành ngân hàng")
+    assert "Không có dự báo cho tuần bắt đầu 2026-06-01" in answer and sources == []  # không trả nhầm tuần khác
+    answer, _, _ = chat_mod._prediction("Vì sao ngành ngân hàng được dự báo hút tiền?")
+    assert "bán ròng ở ngành Ngân hàng" in answer and "23%" in answer
 
 
 def test_recommendation_loc_theo_nganh_va_viet_tieng_viet(monkeypatch):

@@ -337,46 +337,196 @@ def _sector_flow(message: str) -> tuple[str, list[ChatSource], str]:
 FORECAST_LATEST_SQL = "SELECT model_key FROM dw.dim_model WHERE task='forecast' ORDER BY trained_at DESC LIMIT 1"
 
 
+FORECAST_ROWS_SQL = f"""
+    WITH m AS ({FORECAST_LATEST_SQL})
+    SELECT p.target_week_start_date_key AS k, s.icb_l2_code, s.icb_l2_name_vi, p.predicted_class, p.prob_inflow,
+           p.predicted_net_value_bn, p.actual_net_value_bn, p.actual_class, p.made_at
+    FROM dw.fact_prediction p JOIN m USING (model_key) JOIN dw.dim_sector s USING (sector_key)
+    WHERE p.horizon_weeks = 1
+    ORDER BY p.target_week_start_date_key
+"""
+
+
+def _key_to_date(k: int) -> date:
+    return date(k // 10000, k // 100 % 100, k % 100)
+
+
+def _date_to_key(d: date) -> int:
+    return d.year * 10000 + d.month * 100 + d.day
+
+
+def _way(cls: str | None) -> str:
+    return "mua ròng" if cls == "INFLOW" else "bán ròng"
+
+
+def _parse_forecast_week(message: str) -> tuple[str, date | None] | None:
+    """Tuần dự báo người dùng hỏi: ("date", thứ Hai của tuần) | ("prev", None) | ("bad", None) nếu ngày không hợp lệ."""
+    iso = re.search(r"(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)", message)
+    vn = re.search(r"(?<!\d)(\d{1,2})/(\d{1,2})/(\d{4})(?!\d)", message)
+    try:
+        if iso:
+            d = date(int(iso.group(1)), int(iso.group(2)), int(iso.group(3)))
+        elif vn:
+            d = date(int(vn.group(3)), int(vn.group(2)), int(vn.group(1)))
+        else:
+            d = None
+    except ValueError:
+        return "bad", None
+    if d is not None:
+        return "date", d - timedelta(days=d.weekday())
+    if re.search(r"tuần\s+(trước|rồi|vừa rồi)", message.lower()):
+        return "prev", None
+    return None
+
+
+def _load_forecast_data() -> tuple[list[Any], date | None, dict[date, int]]:
+    with get_engine().connect() as conn:
+        rows = conn.execute(text(FORECAST_ROWS_SQL)).all()
+        latest = conn.execute(text("SELECT max(trade_date) FROM dw.ds_stock_flow_daily")).scalar()
+        sessions: dict[date, int] = {}
+        if latest:
+            sessions = {
+                r.wk: int(r.n)
+                for r in conn.execute(
+                    text("""
+                        SELECT date_trunc('week', trade_date)::date AS wk, count(DISTINCT trade_date) AS n
+                        FROM dw.ds_stock_flow_daily WHERE trade_date >= :d GROUP BY 1
+                    """),
+                    {"d": latest - timedelta(days=60)},
+                ).all()
+            }
+    return rows, latest, sessions
+
+
+def _forecast_answer(
+    rows: list[Any], code: str | None, want: tuple[str, date | None] | None, latest: date | None, sessions: dict[date, int]
+) -> tuple[str, bool]:
+    """Trả (câu trả lời, có_dữ_liệu). Hàm thuần: không truy cập cơ sở dữ liệu."""
+    if not rows:
+        return "Chưa có dự báo tuần tới.", False
+    by_week: dict[int, list[Any]] = {}
+    for r in rows:
+        by_week.setdefault(int(r.k), []).append(r)
+    weeks = sorted(by_week)
+    if want and want[0] == "bad":
+        return "Không đọc được ngày trong câu hỏi. Hãy ghi dạng 2026-12-14 hoặc 14/12/2026.", False
+    if want and want[0] == "date" and want[1] is not None:
+        wk = _date_to_key(want[1])
+        if wk not in by_week:
+            return (
+                f"Không có dự báo cho tuần bắt đầu {want[1]}. "
+                f"Các tuần có dự báo: từ {_key_to_date(weeks[0])} đến {_key_to_date(weeks[-1])}.",
+                False,
+            )
+    elif want and want[0] == "prev":
+        wk = weeks[-2] if len(weeks) >= 2 else weeks[-1]
+    else:
+        wk = weeks[-1]
+    wd = _key_to_date(wk)
+    prev_key = _date_to_key(wd - timedelta(days=7))
+
+    def complete(k: int) -> bool:
+        # Tuần coi là đã kết thúc khi dữ liệu đã tới thứ Sáu của tuần đó
+        return latest is not None and _key_to_date(k) + timedelta(days=4) <= latest
+
+    n_sess = sessions.get(wd)
+    partial_note = ""
+    if not complete(wk):
+        have = f"mới có {n_sess} phiên" if n_sess else "chưa đủ phiên"
+        partial_note = f"Tuần này chưa kết thúc ({have}, dữ liệu đến {latest})."
+
+    cur_rows = by_week[wk]
+    if not code:
+        n = len(cur_rows)
+        inflow = sum(1 for r in cur_rows if r.predicted_class == "INFLOW")
+        top = ", ".join(
+            f"{r.icb_l2_name_vi} ({float(r.predicted_net_value_bn):+,.1f} tỷ)"
+            for r in sorted(cur_rows, key=lambda r: -float(r.predicted_net_value_bn))[:3]
+        )
+        prev_rows = [r for r in by_week.get(prev_key, []) if r.actual_class]
+        base_in = sum(1 for r in prev_rows if r.actual_class == "INFLOW")
+        text_out = f"Dự báo tuần bắt đầu {wd}: nghiêng mua ròng ở {inflow}/{n} ngành; giá trị ròng dự báo cao nhất: {top}."
+        if prev_rows:
+            text_out += f" Mô hình cơ sở (lặp lại chiều của tuần trước) cho mua ròng ở {base_in}/{len(prev_rows)} ngành."
+        if partial_note:
+            text_out += " " + partial_note
+        text_out += ' Hỏi theo ngành (ví dụ "dự báo ngành ngân hàng") để xem so sánh với mô hình cơ sở và thành tích.'
+        return text_out, True
+
+    cur = next((r for r in cur_rows if r.icb_l2_code == code), None)
+    if cur is None:
+        return f"Chưa có dự báo cho ngành này ở tuần bắt đầu {wd}.", False
+    ranked = sorted(cur_rows, key=lambda r: -float(r.predicted_net_value_bn))
+    rank = next(i for i, r in enumerate(ranked, start=1) if r.icb_l2_code == code)
+    p, v = float(cur.prob_inflow), float(cur.predicted_net_value_bn)
+    made = cur.made_at.date() if hasattr(cur.made_at, "date") else cur.made_at
+    parts = [
+        f"Dự báo của mô hình cho tuần bắt đầu {wd} (lập ngày {made}): khối ngoại {_way(cur.predicted_class)} ở ngành "
+        f"{cur.icb_l2_name_vi}, xác suất mua ròng {p:.0%}, giá trị ròng dự báo {v:+,.1f} tỷ, xếp hạng {rank}/{len(cur_rows)} "
+        "theo giá trị dự báo."
+    ]
+    dist = abs(p - 0.5) * 100
+    if dist < 10:
+        parts.append(f"Độ tin cậy thấp: xác suất chỉ cách ngưỡng ngẫu nhiên 50% khoảng {dist:.0f} điểm phần trăm.")
+    elif dist < 25:
+        parts.append(f"Độ tin cậy trung bình (xác suất cách ngưỡng 50% khoảng {dist:.0f} điểm phần trăm).")
+    else:
+        parts.append(f"Độ tin cậy tương đối cao (xác suất cách ngưỡng 50% khoảng {dist:.0f} điểm phần trăm).")
+    if (cur.predicted_class == "INFLOW") != (v > 0):
+        parts.append(
+            f"Lưu ý: nhãn dự báo là {_way(cur.predicted_class)} nhưng giá trị ròng dự báo lại {'dương' if v > 0 else 'âm'} "
+            f"({v:+,.1f} tỷ); hai đầu ra của mô hình ngược chiều nên cần thận trọng."
+        )
+
+    sec = sorted((r for rs in by_week.values() for r in rs if r.icb_l2_code == code), key=lambda r: int(r.k))
+    sec_by_key = {int(r.k): r for r in sec}
+    prev = sec_by_key.get(prev_key)
+    if prev is not None and prev.actual_class:
+        same = prev.actual_class == cur.predicted_class
+        parts.append(
+            f"Mô hình cơ sở \"tuần sau giống tuần này\": tuần {wd - timedelta(days=7)} thực tế {_way(prev.actual_class)} "
+            f"({float(prev.actual_net_value_bn):+,.1f} tỷ) nên cơ sở dự báo {_way(prev.actual_class)}. "
+            + ("Mô hình cho cùng kết luận với cơ sở nên chưa thêm thông tin." if same else "Mô hình khác cơ sở (đổi chiều so với tuần trước).")
+        )
+    else:
+        parts.append("Chưa có dữ liệu tuần trước để lập mô hình cơ sở.")
+
+    if cur.actual_class:
+        act = float(cur.actual_net_value_bn)
+        if complete(wk):
+            hit = "đúng" if cur.actual_class == cur.predicted_class else "sai"
+            parts.append(f"Thực tế của tuần đó: {act:+,.1f} tỷ ({_way(cur.actual_class)}), dự báo {hit}.")
+        else:
+            parts.append(f"{partial_note} Thực tế tạm thời {act:+,.1f} tỷ, chưa thể kết luận dự báo đúng hay sai.")
+    elif partial_note:
+        parts.append(partial_note)
+
+    done = [r for r in sec if r.actual_class and complete(int(r.k))]
+    if done:
+        hits = sum(1 for r in done if r.predicted_class == r.actual_class)
+        pairs = [(sec_by_key.get(_date_to_key(_key_to_date(int(r.k)) - timedelta(days=7))), r) for r in done]
+        pairs = [(a, b) for a, b in pairs if a is not None and a.actual_class]
+        base_txt = f" và mô hình cơ sở đúng {sum(1 for a, b in pairs if a.actual_class == b.actual_class) / len(pairs):.0%}" if pairs else ""
+        parts.append(f"Thành tích của ngành này: mô hình đúng {hits / len(done):.0%}{base_txt} trên {len(done)} tuần đã kết thúc.")
+        recent = [r for r in done if int(r.k) < wk][-3:]
+        if recent:
+            parts.append(
+                "Các tuần gần nhất trước đó (dự báo → thực tế): "
+                + "; ".join(
+                    f"{_key_to_date(int(r.k))}: {_way(r.predicted_class)} → {_way(r.actual_class)} ({float(r.actual_net_value_bn):+,.0f} tỷ), "
+                    f"{'đúng' if r.predicted_class == r.actual_class else 'sai'}"
+                    for r in reversed(recent)
+                )
+                + "."
+            )
+    return " ".join(parts), True
+
+
 def _prediction(message: str = "") -> tuple[str, list[ChatSource], str]:
     code = _match_sector(message)
-    with get_engine().connect() as conn:
-        rows = conn.execute(text(f"""
-            WITH m AS ({FORECAST_LATEST_SQL}),
-                 w AS (SELECT max(p.target_week_start_date_key) AS k
-                       FROM dw.fact_prediction p JOIN m USING (model_key) WHERE p.horizon_weeks=1)
-            SELECT w.k, s.icb_l2_code, s.icb_l2_name_vi, p.predicted_class, p.prob_inflow, p.predicted_net_value_bn
-            FROM dw.fact_prediction p
-            JOIN m USING (model_key) JOIN w ON w.k = p.target_week_start_date_key
-            JOIN dw.dim_sector s USING (sector_key)
-            WHERE p.horizon_weeks=1
-            ORDER BY p.predicted_net_value_bn DESC
-        """)).all()
-    if not rows:
-        return "Chưa có dự báo tuần tới.", [], "prediction"
-    k = int(rows[0].k)
-    target = date(k // 10000, k // 100 % 100, k % 100).isoformat()
-    note = "Dự báo cần đọc cạnh mô hình cơ sở \"tuần sau giống tuần này\" (xem trang Dự báo); không phải khuyến nghị đầu tư."
-    source = [ChatSource(title="dw.fact_prediction; dw.dim_sector")]
-    if code:
-        for rank, r in enumerate(rows, start=1):
-            if r.icb_l2_code == code:
-                way = "mua ròng" if r.predicted_class == "INFLOW" else "bán ròng"
-                return (
-                    f"Tuần mục tiêu {target}: khối ngoại được dự báo {way} ở ngành {r.icb_l2_name_vi} "
-                    f"(xác suất mua ròng {float(r.prob_inflow):.0%}, giá trị ròng dự báo {float(r.predicted_net_value_bn):+,.1f} tỷ, "
-                    f"xếp hạng {rank}/{len(rows)}). " + note,
-                    source,
-                    "prediction",
-                )
-        return f"Chưa có dự báo cho ngành này ở tuần {target}.", [], "prediction"
-    inflow = sum(1 for r in rows if r.predicted_class == "INFLOW")
-    top = ", ".join(f"{r.icb_l2_name_vi} ({float(r.predicted_net_value_bn):+,.1f} tỷ)" for r in rows[:3])
-    return (
-        f"Tuần mục tiêu {target}: dự báo nghiêng mua ròng ở {inflow}/{len(rows)} ngành; "
-        f"giá trị ròng dự báo cao nhất: {top}. " + note,
-        source,
-        "prediction",
-    )
+    rows, latest, sessions = _load_forecast_data()
+    answer, has_data = _forecast_answer(rows, code, _parse_forecast_week(message), latest, sessions)
+    return answer, ([ChatSource(title="dw.fact_prediction; dw.dim_sector")] if has_data else []), "prediction"
 
 
 def _accuracy() -> tuple[str, list[ChatSource], str]:
