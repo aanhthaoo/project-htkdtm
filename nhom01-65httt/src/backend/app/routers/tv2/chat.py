@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import time
@@ -16,6 +17,8 @@ from sqlalchemy import text
 from app.core.deps import InvestorUser
 from app.db import get_engine
 from app.schemas.common import DISCLAIMER
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["TV2: Chatbot"])
 
@@ -776,8 +779,51 @@ def _llm_route(message: str) -> tuple[str, dict[str, Any]] | None:
         return None
 
 
+def _run_llm_query(query_name: str, params: dict[str, Any], message: str) -> tuple[str, list[ChatSource], str] | None:
+    """Thực thi truy vấn có sẵn mà LLM đã chọn. Mọi tham số lấy từ câu hỏi hoặc đã lọc; LLM không sinh SQL."""
+    symbol = _clean_llm_symbol(params.get("symbol")) or _stock_symbol(message) or ""
+    if query_name == "stock_price" and symbol:
+        return _stock_price(symbol)
+    if query_name == "stock_flow" and symbol:
+        return _stock_flow(symbol, message)
+    if query_name == "compare_stocks":
+        pair = _two_stock_symbols(message)
+        return _compare_stocks(pair[0], pair[1], message) if pair else None
+    if query_name == "top_net":
+        m_low = message.lower()
+        sell = any(x in m_low for x in ("bán ròng", "xả", "bán nhiều")) and "mua ròng" not in m_low
+        return _top_net(sell=sell, message=message)
+    if query_name == "sector_flow":
+        return _sector_flow(message)
+    if query_name == "sector_sentiment":
+        return _sector_sentiment(message)
+    if query_name == "prediction":
+        return _prediction(message)
+    if query_name == "recommendation":
+        return _recommendation(message)
+    if query_name == "explain_signal":
+        return _explain_signal(message)
+    if query_name == "accuracy":
+        return _accuracy()
+    if query_name == "news":
+        return _news(symbol or None, _match_sector(message), message)
+    if query_name == "cluster" and symbol:
+        return _cluster(symbol)
+    if query_name == "market":
+        return _market()
+    if query_name == "usdvnd":
+        return _usdvnd()
+    if query_name == "term":
+        answer = next((v for k, v in TERMS.items() if k in message.lower()), "Thuật ngữ không thuộc từ điển cố định.")
+        return answer, [ChatSource(title="Từ điển thuật ngữ hệ thống")], "term"
+    return None
+
+
 @router.post("/api/chat", response_model=ChatResponse)
 def chat(body: ChatRequest, user: InvestorUser):
+    # Thứ tự trả lời: (1) bộ định tuyến từ khóa; (2) chỉ khi (1) không trả lời được hoặc trả về "không có dữ liệu"
+    # thì mới hỏi LLM chọn truy vấn khác. Câu xin lời khuyên không bao giờ được chuyển cho LLM.
+    # (Không dùng docstring: nó sẽ lọt vào docs/openapi.json và làm đổi hợp đồng API.)
     start = time.monotonic()
     if not _rate_allowed(user.id):
         return ChatResponse(answer="Bạn đã hỏi quá giới hạn trong một phút. Vui lòng thử lại sau.", sources=[], stub=False)
@@ -786,56 +832,29 @@ def chat(body: ChatRequest, user: InvestorUser):
     try:
         routed = _fallback(body.message)
     except Exception:
+        logger.exception("chat: bộ định tuyến từ khóa lỗi")
         routed = None
-    query_name = routed[2] if routed else None
-    answer = None
+    answer: str | None = None
     sources: list[ChatSource] = []
-
+    query_name: str | None = None
     if routed:
         answer, sources, query_name = routed
-    elif not advice:
+
+    # Lý do được phép gọi LLM: (a) không định tuyến được; (b) có định tuyến nhưng kết quả rỗng (không có nguồn dữ liệu)
+    reason = "không định tuyến được" if routed is None else ("kết quả rỗng" if not routed[1] else None)
+    if reason and not advice:
         llm = _llm_route(body.message)
         if llm:
-            query_name, params = llm
-            symbol = _clean_llm_symbol(params.get("symbol")) or _stock_symbol(body.message) or ""
+            llm_name, params = llm
             try:
-                if query_name == "stock_price" and symbol:
-                    answer, sources, query_name = _stock_price(symbol)
-                elif query_name == "stock_flow" and symbol:
-                    answer, sources, query_name = _stock_flow(symbol, body.message)
-                elif query_name == "compare_stocks":
-                    pair = _two_stock_symbols(body.message)
-                    if pair:
-                        answer, sources, query_name = _compare_stocks(pair[0], pair[1], body.message)
-                elif query_name == "top_net":
-                    m_low = body.message.lower()
-                    sell = any(x in m_low for x in ("bán ròng", "xả", "bán nhiều")) and "mua ròng" not in m_low
-                    answer, sources, query_name = _top_net(sell=sell, message=body.message)
-                elif query_name == "sector_flow":
-                    answer, sources, query_name = _sector_flow(body.message)
-                elif query_name == "sector_sentiment":
-                    answer, sources, query_name = _sector_sentiment(body.message)
-                elif query_name == "prediction":
-                    answer, sources, query_name = _prediction(body.message)
-                elif query_name == "recommendation":
-                    answer, sources, query_name = _recommendation(body.message)
-                elif query_name == "explain_signal":
-                    answer, sources, query_name = _explain_signal(body.message)
-                elif query_name == "accuracy":
-                    answer, sources, query_name = _accuracy()
-                elif query_name == "news":
-                    answer, sources, query_name = _news(symbol or None, _match_sector(body.message), body.message)
-                elif query_name == "cluster" and symbol:
-                    answer, sources, query_name = _cluster(symbol)
-                elif query_name == "market":
-                    answer, sources, query_name = _market()
-                elif query_name == "usdvnd":
-                    answer, sources, query_name = _usdvnd()
-                elif query_name == "term":
-                    answer = next((v for k, v in TERMS.items() if k in body.message.lower()), "Thuật ngữ không thuộc từ điển cố định.")
-                    sources = [ChatSource(title="Từ điển thuật ngữ hệ thống")]
+                llm_result = _run_llm_query(llm_name, params, body.message)
             except Exception:
-                answer = None
+                logger.exception("chat: truy vấn do LLM chọn bị lỗi")
+                llm_result = None
+            # Chỉ nhận kết quả LLM khi nó thật sự tốt hơn: có nguồn dữ liệu, hoặc fallback không có gì để trả
+            if llm_result and (llm_result[1] or routed is None):
+                answer, sources, query_name = llm_result
+                logger.info("chat: dùng LLM (%s) -> %s", reason, query_name)
 
     refused = answer is None
     if refused and advice:

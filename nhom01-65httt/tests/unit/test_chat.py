@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from app.routers.tv2 import chat as chat_mod
+from app.routers.tv2.chat import ChatSource
 
 
 def _mock_engine(rows=None, first_row=None):
@@ -803,27 +804,6 @@ def test_chat_llm_khong_duoc_goi_khi_duong_du_phong_da_tra_loi(monkeypatch):
     resp = chat_mod.chat(chat_mod.ChatRequest(message="khối ngoại VNM 5 phiên"), SimpleNamespace(id=903))
     assert "5 phiên gần nhất" in resp.answer
 
-@pytest.mark.parametrize(
-    ("msg", "generic"),
-    [
-        ("tin tức mới nhất", True),
-        ("Tin tức chứng khoán hôm nay có gì", True),
-        ("cho tôi xem 3 tin mới nhất", True),
-        ("Hòa Phát tin tức có gì", False),  # tên riêng: không trả tin ngẫu nhiên
-        ("tin về Vinamilk", False),
-    ],
-)
-def test_tin_chung_chung_khac_tin_co_ten_rieng(routes, msg, generic):
-    got, _ = routes(msg)
-    assert (got == "news") is generic
-
-
-@pytest.mark.parametrize(
-    "msg",
-    ["độ chính xác dự báo", "mô hình dự báo đúng được bao nhiêu phần trăm", "dự báo có chính xác không", "tỷ lệ đúng của mô hình"],
-)
-def test_hoi_do_chinh_xac_khong_bi_nhanh_du_bao_bat_truoc(routes, msg):
-    assert routes(msg)[0] == "accuracy"
 
 # ---- giới hạn tốc độ ----
 
@@ -883,3 +863,143 @@ def test_mo_hinh_mac_dinh_khi_bien_rong(monkeypatch):
     assert sent["model"] == "gpt-4o-mini"
     chat_mod._LLM_CALLS.clear()
 
+
+@pytest.mark.parametrize(
+    ("msg", "generic"),
+    [
+        ("tin tức mới nhất", True),
+        ("Tin tức chứng khoán hôm nay có gì", True),
+        ("cho tôi xem 3 tin mới nhất", True),
+        ("Hòa Phát tin tức có gì", False),  # tên riêng: không trả tin ngẫu nhiên
+        ("tin về Vinamilk", False),
+    ],
+)
+def test_tin_chung_chung_khac_tin_co_ten_rieng(routes, msg, generic):
+    got, _ = routes(msg)
+    assert (got == "news") is generic
+
+
+@pytest.mark.parametrize(
+    "msg",
+    ["độ chính xác dự báo", "mô hình dự báo đúng được bao nhiêu phần trăm", "dự báo có chính xác không", "tỷ lệ đúng của mô hình"],
+)
+def test_hoi_do_chinh_xac_khong_bi_nhanh_du_bao_bat_truoc(routes, msg):
+    assert routes(msg)[0] == "accuracy"
+
+
+# ---- LLM chỉ là phương án cuối ----
+
+ROUTED_CASES = [c[0] for c in test_dinh_tuyen_cau_hoi.pytestmark[0].args[1]]
+REFUSED_CASES = [c for c in test_tu_choi_cau_ngoai_pham_vi_hoac_xin_loi_khuyen.pytestmark[0].args[1]]
+
+
+@pytest.fixture
+def chat_env(monkeypatch):
+    """chat() với truy vấn giả luôn trả dữ liệu (có nguồn) và LLM giả đếm số lần bị gọi."""
+    engine, _ = _mock_engine()
+    monkeypatch.setattr(chat_mod, "get_engine", lambda: engine)
+    monkeypatch.setattr(
+        chat_mod, "_valid_symbols", lambda msg: [c for c in chat_mod._symbol_candidates(msg) if c in KNOWN]
+    )
+    state = {"llm_calls": 0, "llm_reply": None}
+
+    def fake(name, sources=True):
+        def _f(*args, **kwargs):
+            return f"trả lời {name}", ([ChatSource(title="nguon")] if sources else []), name
+        return _f
+
+    for name in (
+        "stock_price", "stock_flow", "compare_stocks", "top_net", "sector_flow", "sector_sentiment",
+        "prediction", "recommendation", "news", "cluster", "market", "usdvnd", "accuracy", "explain_signal",
+    ):
+        monkeypatch.setattr(chat_mod, f"_{name}", fake(name))
+
+    def llm(_m):
+        state["llm_calls"] += 1
+        return state["llm_reply"]
+
+    monkeypatch.setattr(chat_mod, "_llm_route", llm)
+    state["fake"] = fake
+    state["monkeypatch"] = monkeypatch
+    return state
+
+
+def _hoi(msg, uid=1):
+    chat_mod._RATE.clear()
+    return chat_mod.chat(chat_mod.ChatRequest(message=msg), SimpleNamespace(id=uid))
+
+
+@pytest.mark.parametrize("msg", ROUTED_CASES)
+def test_cau_da_dinh_tuyen_duoc_khong_bao_gio_goi_llm(chat_env, msg):
+    chat_env["llm_reply"] = ("market", {})  # dù LLM có sẵn sàng cũng không được hỏi
+    resp = _hoi(msg)
+    assert chat_env["llm_calls"] == 0, msg
+    assert resp.sources  # trả lời từ truy vấn cố định
+
+
+def test_cau_xin_loi_khuyen_khong_bao_gio_goi_llm(chat_env):
+    chat_env["llm_reply"] = ("market", {})
+    for msg in ("nên mua mã nào", "giá VNM ngày mai sẽ là bao nhiêu", "bán hết VNM đi", "VNM có nên mua không"):
+        resp = _hoi(msg)
+        assert "không đưa ra lời khuyên" in resp.answer, msg
+    assert chat_env["llm_calls"] == 0
+
+
+def test_cau_khong_dinh_tuyen_duoc_thi_hoi_llm_dung_mot_lan(chat_env):
+    chat_env["llm_reply"] = ("market", {})
+    resp = _hoi("Vinamilk dạo này sao rồi")
+    assert chat_env["llm_calls"] == 1
+    assert resp.answer == "trả lời market"
+
+
+def test_llm_khong_chon_duoc_thi_tu_choi(chat_env):
+    chat_env["llm_reply"] = None
+    resp = _hoi("hôm nay trời mưa không")
+    assert chat_env["llm_calls"] == 1 and "ngoài danh sách truy vấn" in resp.answer
+
+
+def test_bo_dinh_tuyen_loi_thi_hoi_llm(chat_env):
+    def boom(_m):
+        raise RuntimeError("lỗi bất ngờ")
+
+    chat_env["monkeypatch"].setattr(chat_mod, "_fallback", boom)
+    chat_env["llm_reply"] = ("market", {})
+    resp = _hoi("giá VNM hôm nay")
+    assert chat_env["llm_calls"] == 1 and resp.answer == "trả lời market"
+
+
+def test_fallback_tra_ket_qua_rong_thi_hoi_llm_va_nhan_neu_tot_hon(chat_env):
+    # truy vấn từ khóa chạy nhưng không có dữ liệu (không có nguồn) -> hỏi LLM
+    chat_env["monkeypatch"].setattr(chat_mod, "_stock_price", chat_env["fake"]("stock_price", sources=False))
+    chat_env["llm_reply"] = ("market", {})
+    resp = _hoi("giá VNM hôm nay")
+    assert chat_env["llm_calls"] == 1
+    assert resp.answer == "trả lời market" and resp.sources  # LLM có dữ liệu: nhận
+
+
+def test_fallback_rong_va_llm_cung_rong_thi_giu_cau_tra_loi_fallback(chat_env):
+    chat_env["monkeypatch"].setattr(chat_mod, "_stock_price", chat_env["fake"]("stock_price", sources=False))
+    chat_env["monkeypatch"].setattr(chat_mod, "_market", chat_env["fake"]("market", sources=False))
+    chat_env["llm_reply"] = ("market", {})
+    resp = _hoi("giá VNM hôm nay")
+    assert chat_env["llm_calls"] == 1
+    assert resp.answer == "trả lời stock_price"  # LLM không tốt hơn thì không thay
+
+
+def test_llm_chon_truy_van_loi_thi_giu_fallback_rong(chat_env):
+    chat_env["monkeypatch"].setattr(chat_mod, "_stock_price", chat_env["fake"]("stock_price", sources=False))
+
+    def boom(*a, **k):
+        raise RuntimeError("db lỗi")
+
+    chat_env["monkeypatch"].setattr(chat_mod, "_market", boom)
+    chat_env["llm_reply"] = ("market", {})
+    resp = _hoi("giá VNM hôm nay")
+    assert resp.answer == "trả lời stock_price"
+
+
+@pytest.mark.parametrize("msg", [c if isinstance(c, str) else c[0] for c in REFUSED_CASES if "ngày mai" not in str(c) and "nên" not in str(c) and "bán hết" not in str(c)])
+def test_cau_ngoai_pham_vi_van_bi_tu_choi_khi_llm_khong_chon(chat_env, msg):
+    chat_env["llm_reply"] = None
+    resp = _hoi(msg)
+    assert not resp.sources
