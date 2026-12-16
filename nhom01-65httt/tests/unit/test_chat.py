@@ -825,3 +825,61 @@ def test_tin_chung_chung_khac_tin_co_ten_rieng(routes, msg, generic):
 def test_hoi_do_chinh_xac_khong_bi_nhanh_du_bao_bat_truoc(routes, msg):
     assert routes(msg)[0] == "accuracy"
 
+# ---- giới hạn tốc độ ----
+
+
+def test_env_int_chiu_duoc_chuoi_rong_va_gia_tri_sai(monkeypatch):
+    monkeypatch.setenv("X_LIMIT", "")  # compose truyền chuỗi rỗng khi .env để trống
+    assert chat_mod._env_int("X_LIMIT", 20) == 20
+    monkeypatch.setenv("X_LIMIT", "abc")
+    assert chat_mod._env_int("X_LIMIT", 20) == 20
+    monkeypatch.setenv("X_LIMIT", "0")
+    assert chat_mod._env_int("X_LIMIT", 20) == 20
+    monkeypatch.setenv("X_LIMIT", " 7 ")
+    assert chat_mod._env_int("X_LIMIT", 20) == 7
+    monkeypatch.delenv("X_LIMIT")
+    assert chat_mod._env_int("X_LIMIT", 20) == 20
+
+
+def test_gioi_han_luot_hoi_moi_nguoi(monkeypatch):
+    monkeypatch.setenv("CHAT_RATE_LIMIT_PER_MINUTE", "3")
+    chat_mod._RATE.clear()
+    assert [chat_mod._rate_allowed(4242) for _ in range(5)] == [True, True, True, False, False]
+    assert chat_mod._rate_allowed(4243)  # người khác không bị ảnh hưởng
+    chat_mod._RATE.clear()
+
+
+def test_gioi_han_goi_llm_toan_he_thong(monkeypatch):
+    monkeypatch.setenv("CHAT_LLM_API_KEY", "k")
+    monkeypatch.setenv("CHAT_LLM_URL", "http://llm.local")
+    monkeypatch.setenv("CHAT_LLM_RATE_LIMIT_PER_MINUTE", "2")
+    chat_mod._LLM_CALLS.clear()
+    posts = []
+
+    def fake_post(*a, **k):
+        posts.append(1)
+        return _FakeResp('{"query": "market", "params": {}}')
+
+    monkeypatch.setattr(chat_mod.httpx, "post", fake_post)
+    results = [chat_mod._llm_route("câu hỏi") for _ in range(4)]
+    assert [r is not None for r in results] == [True, True, False, False]
+    assert len(posts) == 2  # vượt hạn mức thì không gọi ra ngoài nữa, chatbot quay về câu từ chối
+    chat_mod._LLM_CALLS.clear()
+
+
+def test_mo_hinh_mac_dinh_khi_bien_rong(monkeypatch):
+    monkeypatch.setenv("CHAT_LLM_API_KEY", "k")
+    monkeypatch.setenv("CHAT_LLM_URL", "http://llm.local")
+    monkeypatch.setenv("CHAT_LLM_MODEL", "")
+    chat_mod._LLM_CALLS.clear()
+    sent = {}
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        sent.update(json)
+        return _FakeResp('{"query": "market"}')
+
+    monkeypatch.setattr(chat_mod.httpx, "post", fake_post)
+    chat_mod._llm_route("x")
+    assert sent["model"] == "gpt-4o-mini"
+    chat_mod._LLM_CALLS.clear()
+

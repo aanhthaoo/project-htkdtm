@@ -39,9 +39,31 @@ class ChatResponse(BaseModel):
 _RATE: dict[int, list[float]] = {}
 
 
+def _env_int(name: str, default: int) -> int:
+    """Đọc số nguyên dương từ biến môi trường; rỗng hoặc sai thì dùng mặc định (compose có thể truyền chuỗi rỗng)."""
+    try:
+        value = int(os.environ.get(name, "").strip())
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+_LLM_CALLS: list[float] = []
+
+
+def _llm_allowed() -> bool:
+    """Giới hạn tổng số lần gọi LLM mỗi phút của cả hệ thống, để không chạm hạn mức của nhà cung cấp (429)."""
+    now = time.monotonic()
+    _LLM_CALLS[:] = [x for x in _LLM_CALLS if now - x < 60]
+    if len(_LLM_CALLS) >= _env_int("CHAT_LLM_RATE_LIMIT_PER_MINUTE", 12):
+        return False
+    _LLM_CALLS.append(now)
+    return True
+
+
 def _rate_allowed(user_id: int) -> bool:
     now = time.monotonic()
-    limit = int(os.environ.get("CHAT_RATE_LIMIT_PER_MINUTE", "20"))
+    limit = _env_int("CHAT_RATE_LIMIT_PER_MINUTE", 20)
     window = [x for x in _RATE.get(user_id, []) if now - x < 60]
     if len(window) >= limit:
         _RATE[user_id] = window
@@ -729,8 +751,8 @@ def _parse_llm_json(content: str) -> Any:
 def _llm_route(message: str) -> tuple[str, dict[str, Any]] | None:
     api_key = os.environ.get("CHAT_LLM_API_KEY")
     endpoint = os.environ.get("CHAT_LLM_URL")
-    model = os.environ.get("CHAT_LLM_MODEL", "gpt-4o-mini")
-    if not api_key or not endpoint:
+    model = os.environ.get("CHAT_LLM_MODEL") or "gpt-4o-mini"
+    if not api_key or not endpoint or not _llm_allowed():
         return None
     query_names = [
         "stock_price", "stock_flow", "compare_stocks", "top_net", "sector_flow",
