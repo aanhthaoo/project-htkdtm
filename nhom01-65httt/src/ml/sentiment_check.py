@@ -91,6 +91,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("file", nargs="?", default=str(DEFAULT))
     parser.add_argument("--json")
+    parser.add_argument("--second", type=Path, help="CSV đánh giá độc lập 100 bài đầu")
     parser.add_argument(
         "--no-db", action="store_true", help="Chỉ kiểm tra tệp, không so với mô hình"
     )
@@ -103,6 +104,23 @@ def main() -> int:
         print("  LỖI:", e)
     if errors:
         return 1
+    if args.second:
+        with args.second.open(encoding="utf-8-sig", newline="") as fh:
+            second = pd.DataFrame(list(csv.DictReader(fh)))
+        keys = ["sample_id", "article_id"]
+        if len(df) != 390 or len(second) != 100 or not {*keys, "label_human"} <= set(second):
+            parser.error("Cần 390 bài lượt một và 100 bài lượt hai có đủ mã và nhãn")
+        second, errors = validate(second)
+        if errors:
+            parser.error(errors[0])
+        for key in keys:
+            if not df[key].is_unique or df[key].eq("").any():
+                parser.error(f"Mã {key} trống hoặc trùng")
+        expected = df.head(100).set_index(keys).index
+        labels = second.set_index(keys)["label_human"]
+        if not labels.index.is_unique or not expected.isin(labels.index).all():
+            parser.error("Hai lượt phải khớp mã mẫu và mã bài của 100 bài đầu")
+        df["label_llm"] = labels.reindex(df.set_index(keys).index, fill_value="").to_numpy()
     dist = df["label_human"].value_counts(normalize=True).round(3).to_dict()
     print("Phân bố nhãn người:", dist)
     result = {"n": len(df), "distribution": dist}

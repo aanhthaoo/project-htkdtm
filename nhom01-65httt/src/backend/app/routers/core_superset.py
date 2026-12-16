@@ -21,6 +21,7 @@ DASHBOARDS: dict[str, dict] = {
         "min_role": "guest",
         "title": "Tổng quan (khách xem được)",
     },
+    "macro": {"slug": "macro", "min_role": "investor", "title": "Vĩ mô và khối ngoại"},
     "sector-rotation": {
         "slug": "luan-chuyen-nganh-demo",
         "min_role": "investor",

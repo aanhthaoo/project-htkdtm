@@ -33,6 +33,30 @@ BN = ",.1f"  # tỷ đồng, 1 số lẻ
 PCT = ",.2f"
 
 DATASETS: list[Dataset] = [
+    Dataset("ds_macro_monthly", "Chỉ số tháng theo ngày công bố", "published_date",
+        test_chart=(
+            "[Thử] Chỉ số tháng theo ngày công bố", "table",
+            {"query_mode": "raw", "all_columns": ["period_end", "published_date", "indicator_name", "value", "unit"]},
+        ),
+    ),
+    Dataset("ds_individual_weekly", "Giao dịch cá nhân theo tuần", "week_start_date",
+        test_chart=(
+            "[Thử] Giao dịch cá nhân theo tuần", "table",
+            {"query_mode": "raw", "all_columns": ["week_start_date", "buy_value_bn", "sell_value_bn", "net_value_bn"]},
+        ),
+    ),
+    Dataset("ds_etf_monthly", "Dòng vốn ETF theo tháng", "month_start_date",
+        test_chart=(
+            "[Thử] Dòng vốn ETF theo tháng", "table",
+            {"query_mode": "raw", "all_columns": ["month_start_date", "etf_name", "net_flow_bn"]},
+        ),
+    ),
+    Dataset("ds_recommendation", "Khuyến nghị ngành theo tuần", "week_start_date",
+        test_chart=(
+            "[Thử] Khuyến nghị ngành theo tuần", "table",
+            {"query_mode": "raw", "all_columns": ["week_start_date", "icb_l2_name_vi", "action", "confidence", "score", "prob_inflow"]},
+        ),
+    ),
     Dataset(
         table="ds_flow_daily",
         description=(
@@ -373,6 +397,7 @@ class DashboardSpec:
 
 # Dashboard mẫu để kiểm tra vòng nhúng + phân quyền (TV3 dựng 6 dashboard thật theo cùng cách này)
 DASHBOARDS: list[DashboardSpec] = [
+    DashboardSpec("macro", "Vĩ mô và khối ngoại", []),
     DashboardSpec(
         "tong-quan-demo",
         "Tổng quan (mẫu, khách xem được)",

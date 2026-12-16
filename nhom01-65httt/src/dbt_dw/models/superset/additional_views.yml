@@ -1,0 +1,18 @@
+version: 2
+models:
+  - name: ds_macro_monthly
+    columns:
+      - name: published_date
+        tests: [not_null]
+  - name: ds_individual_weekly
+    columns:
+      - name: week_start_date
+        tests: [not_null]
+  - name: ds_etf_monthly
+    columns:
+      - name: month_start_date
+        tests: [not_null]
+  - name: ds_recommendation
+    columns:
+      - name: week_start_date
+        tests: [not_null]

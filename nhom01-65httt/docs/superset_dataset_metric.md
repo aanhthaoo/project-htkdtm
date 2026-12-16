@@ -127,3 +127,18 @@ Dự báo chiều dòng tiền khối ngoại theo ngành ICB cấp 2 × tuần 
 - Dữ liệu được làm mới khi chạy `python src/dbt_dw/run.py run`. Các dataset dạng bảng tổng hợp (`ds_flow_daily`, `ds_market_flow_series`, `ds_stock_daily`) cần dbt chạy lại mới có số mới; Superset tự bỏ qua bộ nhớ đệm khi bấm "Làm mới".
 - Chỉ dùng cột và metric đã liệt kê. Nếu cần metric mới dùng chung, thêm vào `spec.py` để cả nhóm cùng dùng và được kiểm thử.
 - Kiểm thử: `pytest -m smoke tests/smoke/test_superset.py` so từng metric với truy vấn SQL gốc trên bảng fact.
+
+## Dashboard Vĩ mô và khối ngoại
+
+Trang Dashboard và Vĩ mô yêu cầu quyền nhà đầu tư. Hai biểu đồ theo ngày so sánh biến động quốc tế (%) với mua ròng khối ngoại (tỷ đồng) trong cửa sổ 90 ngày. Ba bảng giữ nguyên kỳ gốc và chỉ hiển thị kỳ có dữ liệu.
+
+### ds_macro_monthly: CPI, IIP, xuất nhập khẩu theo kỳ, đơn vị và ngày công bố đến hôm nay
+
+### ds_individual_weekly: Giá trị mua, bán và ròng theo tuần, tỷ đồng
+
+### ds_etf_monthly: Vốn ròng từng quỹ theo tháng, tỷ đồng
+
+### ds_recommendation: Hành động, điểm, độ chắc chắn, tín hiệu và xác suất theo ngành và tuần
+
+
+Sau khi nạp CSV và dựng kho, chạy `python dbt_dw/run.py build --select superset` từ src, sau đó chạy `python src/superset/provision.py` từ thư mục nhóm. Công cụ ghép UUID dataset cục bộ và nhập các dashboard còn thiếu từ ZIP.

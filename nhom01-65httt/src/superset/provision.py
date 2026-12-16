@@ -10,7 +10,10 @@ Superset kết nối PostgreSQL qua tên dịch vụ `postgres` trong mạng Doc
 
 import json
 import os
+import re
 import sys
+from io import BytesIO
+from zipfile import ZipFile
 from pathlib import Path
 
 import requests
@@ -259,22 +262,81 @@ def connect() -> Superset:
     )
 
 
+def archive_ids(archive):
+    """Ghép các UUID theo đường dẫn tương đối trong bản xuất Superset."""
+    ids = {}
+    for name in archive.namelist():
+        relative = name.partition("/")[2]
+        if relative.startswith(("datasets/", "databases/")) and name.endswith(".yaml"):
+            match = re.search(rb"^uuid: ([0-9a-f-]{36})", archive.read(name), re.MULTILINE)
+            if not match:
+                raise ValueError(f"Thiếu UUID trong {name}")
+            ids[relative] = match.group(1)
+    return ids
+
+
+def restore_dashboards(sup: Superset, dataset_ids: list[int]) -> None:
+    export = sup.s.get(
+        f"{sup.base}/api/v1/dataset/export/",
+        params={"q": "!(" + ",".join(map(str, dataset_ids)) + ")"},
+        timeout=120,
+    )
+    export.raise_for_status()
+    with ZipFile(BytesIO(export.content)) as local:
+        local_ids = archive_ids(local)
+    for dash in spec.DASHBOARDS:
+        path = Path(__file__).parent / "dashboards" / f"{dash.slug}.zip"
+        if not path.exists():
+            sup.ensure_dashboard(dash)
+            continue
+        existing = sup.find("dashboard", "slug", dash.slug)
+        if not existing:
+            buffer = BytesIO()
+            with ZipFile(path) as source, ZipFile(buffer, "w") as target:
+                replacements = {old: local_ids[key] for key, old in archive_ids(source).items()}
+                for name in source.namelist():
+                    data = source.read(name)
+                    for old, new in replacements.items():
+                        data = data.replace(old, new)
+                    target.writestr(name, data)
+            sup.call(
+                "POST", "dashboard/import/",
+                files={"formData": (path.name, buffer.getvalue(), "application/zip")},
+                data={"overwrite": "false"},
+            )
+            existing = sup.find("dashboard", "slug", dash.slug)
+        if not existing:
+            raise RuntimeError(f"Không tìm thấy dashboard {dash.slug} sau khi nhập")
+        dashboard_id = existing["id"]
+        if not existing["published"]:
+            sup.call("PUT", f"dashboard/{dashboard_id}", json={"published": True})
+        endpoint = f"dashboard/{dashboard_id}/embedded"
+        response = sup.s.get(f"{sup.base}/api/v1/{endpoint}", timeout=30)
+        if response.status_code == 404:
+            port = os.environ.get("FRONTEND_PORT", "5173")
+            origins = [f"http://{host}:{port}" for host in ("localhost", "127.0.0.1")]
+            sup.call("POST", endpoint, json={"allowed_domains": origins})
+        else:
+            response.raise_for_status()
+        print(f"Dashboard {dash.slug} · {dashboard_id}")
+
+
 def main() -> int:
     charts = "--no-charts" not in sys.argv
     sup = connect()
     uri = f"postgresql+psycopg2://bi_readonly:{os.environ['BI_READONLY_PASSWORD']}@postgres:5432/bi_dw"
     db_id = sup.ensure_database(uri)
     print(f"Kết nối {spec.DATABASE_NAME}: id {db_id}")
+    dataset_ids = []
     for ds in spec.DATASETS:
         ds_id = sup.ensure_dataset(db_id, ds)
+        dataset_ids.append(ds_id)
         chart_id = sup.ensure_chart(ds_id, ds) if charts else None
         print(
             f"  dataset {ds.table}: id {ds_id}, {len(ds.metrics)} metric, biểu đồ thử: {chart_id}"
         )
     if charts:
-        for dash in spec.DASHBOARDS:
-            dash_id, uuid = sup.ensure_dashboard(dash)
-            print(f"  dashboard {dash.slug}: id {dash_id}, nhúng {uuid}")
+        restore_dashboards(sup, dataset_ids)
     print("Xong.")
     return 0
 

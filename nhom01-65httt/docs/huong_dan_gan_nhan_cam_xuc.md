@@ -39,3 +39,17 @@ Người thứ hai gán độc lập 100 bài đầu trong một bản sao chưa
 - Accuracy của mô hình trên nhãn LLM khoảng 70% (352 bài kiểm tra theo thời gian). Trên nhãn người có thể thấp hơn nếu LLM và người hiểu khác nhau. Con số trên **nhãn người** mới là chỉ số nên đưa vào báo cáo cuối.
 - Cohen kappa giữa hai người dưới 0,6 nghĩa là định nghĩa nhãn còn chưa rõ: cần họp thống nhất trước khi dùng nhãn để huấn luyện lại.
 - Nếu kết quả trên nhãn người khác hẳn nhãn LLM, ưu tiên huấn luyện lại bằng nhãn người (thêm tệp vào `src/ml/labels/`, xem hằng `LABEL_FILES` trong `src/ml/sentiment.py`).
+
+## Phiếu đánh giá ngoại tuyến
+
+Từ thư mục nhóm, chạy `python src/ml/prepare_reviews.py` để tạo hai phiếu từ tệp mẫu. Mỗi người mở riêng một tệp trong `data/samples/` bằng Chrome hoặc Edge.
+Người thứ nhất dùng `review_390.html`, người thứ hai dùng `review_100.html`.
+Nhấn 1 cho tiêu cực, 2 cho trung tính, 3 cho tích cực. Trình duyệt lưu tiến độ trên máy.
+Giữ kín kết quả từng lượt và dự đoán AI đến khi cả hai đã xuất CSV.
+Đặt hai CSV đã xuất vào `data/samples/`, chạy từ thư mục nhóm
+
+```bash
+python src/ml/sentiment_check.py data/samples/review_390.csv --second data/samples/review_100.csv --no-db --json data/samples/agreement_human.json
+```
+
+Công cụ ghép theo cả mã mẫu và mã bài. Sau khi đo độ nhất quán, thảo luận các bài bất đồng và lưu bản chốt riêng.

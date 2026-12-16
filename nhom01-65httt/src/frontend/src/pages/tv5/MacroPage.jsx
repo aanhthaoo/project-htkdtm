@@ -1,3 +1,4 @@
+import SupersetEmbed from "../../components/SupersetEmbed.jsx";
 import { useState } from "react";
 import Alert from "../../components/Alert.jsx";
 import Button from "../../components/Button.jsx";
@@ -53,6 +54,7 @@ function MacroRows({ points, monthly, code }) {
 }
 
 export default function MacroPage() {
+  const [showDashboard, setShowDashboard] = useState(false);
   const [frequency, setFrequency] = useState("daily");
   const [indicator, setIndicator] = useState("");
   const [dateInputs, setDateInputs] = useState({ from: "", to: "" });
@@ -169,6 +171,13 @@ export default function MacroPage() {
           </Card>
         ))
       )}
+      <Card>
+        <h2 className="mb-3 font-semibold">Vĩ mô và khối ngoại</h2>
+        <Button type="button" aria-expanded={showDashboard} onClick={() => setShowDashboard(!showDashboard)}>
+          {showDashboard ? "Ẩn dashboard" : "Xem dashboard vĩ mô và khối ngoại"}
+        </Button>
+        {showDashboard && <SupersetEmbed dashboardKey="macro" height={1320} />}
+      </Card>
       <MacroCorrelation codes={dailyCodes} indicatorNames={indicatorNames} />
     </div>
   );

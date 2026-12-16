@@ -18,7 +18,7 @@ export const ROUTES = [
   { path: "/", element: <Home />, minRole: "guest", label: "Tổng quan" },
   { path: "/login", element: <Login />, minRole: "guest" },
   { path: "/register", element: <Register />, minRole: "guest" },
-  { path: "/dashboard", element: <Dashboard />, minRole: "investor", label: "Luân chuyển ngành" },
+  { path: "/dashboard", element: <Dashboard />, minRole: "investor", label: "Dashboard" },
   { path: "/admin", element: <Admin />, minRole: "admin", label: "Quản trị" },
   // TV2: mã cổ phiếu, theo dõi, cảnh báo
   { path: "/stocks", element: <StocksPage />, minRole: "investor", label: "Cổ phiếu" },

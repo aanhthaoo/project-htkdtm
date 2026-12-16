@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đánh giá tin thị trường</title>
+<style>
+body{font:17px/1.6 system-ui;color:#17334c;background:#f4f7fa;margin:5vh auto;padding:16px;max-width:820px}
+article{background:white;padding:24px;border-radius:14px;margin:18px 0}
+h1{font-size:24px;line-height:1.35}
+button{background:white;color:inherit;cursor:pointer;font:inherit;padding:9px 14px;border:1px solid #bacbd9;border-radius:8px;margin:4px}
+button[aria-pressed=true],#save{background:#174963;color:white}
+progress{width:100%;accent-color:#117d76}
+</style>
+<strong id="count"></strong><progress></progress>
+<article>
+<small id="source"></small><h1></h1><p id="excerpt"></p><small id="entities"></small>
+</article>
+Tác động được nêu trong bài đối với cổ phiếu, ngành hoặc thị trường là gì? Chọn trung tính khi chưa rõ hoặc tác động cân bằng.
+<p><button data-label="negative">1 · Tiêu cực</button><button data-label="neutral">2 · Trung tính</button><button data-label="positive">3 · Tích cực</button></p>
+<button id="prev">← Quay lại</button><button id="next">Tiếp →</button>
+<button id="missing">Bài chưa gán</button><button id="save">Xuất CSV</button>
+<p id="status"></p>
+<script>
+const rows = __ROWS__;
+const key = "tv5-" + rows.length + "-" + rows[0].article_id;
+const labels = JSON.parse(localStorage.getItem(key) || "{}");
+const choices = Array.from(document.querySelectorAll("[data-label]"));
+const byId = id => document.getElementById(id);
+const pending = () => rows.findIndex(row => !labels[row.article_id]);
+let index = Math.max(0, pending());
+function render() {
+  const row = rows[index];
+  const done = rows.filter(item => labels[item.article_id]).length;
+  byId("count").textContent = "Bài " + (index+1) + " / " + rows.length + " · Đã gán " + done;
+  document.querySelector("progress").value = done / rows.length;
+  byId("source").textContent = [row.sample_id,row.source,row.published_date].join(" · ");
+  document.querySelector("h1").textContent = row.title;
+  byId("excerpt").textContent = row.excerpt;
+  byId("entities").textContent = row.entities;
+  choices.forEach(button => button.setAttribute("aria-pressed", labels[row.article_id] === button.dataset.label));
+  byId("status").textContent = done === rows.length ? "Đã đủ nhãn. Hãy xuất CSV." : "Tiến độ được lưu trong trình duyệt này.";
+}
+choices.forEach(button => button.onclick = () => {
+  labels[rows[index].article_id] = button.dataset.label;
+  localStorage.setItem(key, JSON.stringify(labels));
+  if(index < rows.length-1) index++;
+  render();
+});
+byId("prev").onclick = () => {index = Math.max(0,index-1); render();};
+byId("next").onclick = () => {index = Math.min(rows.length-1,index+1); render();};
+byId("missing").onclick = () => {if(pending() >= 0) index = pending(); render();};
+document.onkeydown = event => {
+  if (!event.repeat && !event.ctrlKey && !event.altKey && /^[123]$/.test(event.key)) choices[Number(event.key)-1].click();
+};
+byId("save").onclick = () => {
+  const columns = Object.keys(rows[0]);
+  const quote = text => '"' + text.replaceAll('"','""') + '"';
+  const lines = rows.map(row => columns.map(col => quote(col === "label_human" ? labels[row.article_id] || "" : row[col])).join(","));
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob(["\uFEFF",columns.join(","),"\r\n",lines.join("\r\n")], {type:"text/csv;charset=utf-8"}));
+  link.download = "review_" + rows.length + ".csv";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),1000);
+};
+render();
+</script></html>
