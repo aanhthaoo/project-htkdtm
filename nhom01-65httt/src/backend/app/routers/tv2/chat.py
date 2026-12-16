@@ -639,6 +639,18 @@ FLOW_WORDS = ("dòng tiền", "khối ngoại", "tự doanh", "mua ròng", "bán
 PRICE_WORDS = ("giá", "đóng cửa", "chốt", "thị giá", "bao nhiêu", "mở cửa")
 
 
+NEWS_FILLER = frozenset(
+    "tin tức mới nhất gần đây thị trường chứng khoán hôm nay có gì về cho tôi xem các những thế nào ra sao nào đi bản".split()
+)
+
+
+def _is_generic_news_request(message: str) -> bool:
+    """Câu hỏi tin chung chung ("tin mới nhất", "tin thị trường hôm nay"). Có thêm tên riêng (vd. "Hòa Phát") thì không
+    phải tin chung: trả tin ngẫu nhiên không liên quan là sai, nên để LLM (nếu có) rút mã hoặc từ chối."""
+    words = re.findall(r"\w+", message.lower())
+    return all(w in NEWS_FILLER or w.isdigit() for w in words)
+
+
 def _is_advice_request(message: str) -> bool:
     m = message.lower()
     return any(x in m for x in ADVICE_WORDS)
@@ -679,7 +691,7 @@ def _fallback(message: str) -> tuple[str, list[ChatSource], str] | None:
             return _cluster(symbol)
         return None
 
-    if any(x in m for x in ("độ chính xác", "mô hình cơ sở", "so với cơ sở")):
+    if any(x in m for x in ("độ chính xác", "chính xác", "dự báo đúng", "đúng bao nhiêu", "đúng được bao nhiêu", "tỷ lệ đúng", "mô hình cơ sở", "so với cơ sở")):
         return _accuracy()
     if "dự báo" in m or "tuần tới" in m or "tuần sau" in m:
         return _prediction(message)
@@ -694,7 +706,7 @@ def _fallback(message: str) -> tuple[str, list[ChatSource], str] | None:
         return _top_net(sell=any(x in m for x in ("bán ròng", "xả", "bán nhiều")) and "mua ròng" not in m, message=message)
     if any(x in m for x in ("vn-index", "vnindex", "phiên gần nhất", "thị trường")):
         return _market()
-    if re.search(r"(?<!\w)tin(?!\w)", m) or "tin tức" in m:
+    if (re.search(r"(?<!\w)tin(?!\w)", m) or "tin tức" in m) and (sector or _is_generic_news_request(m)):
         return _news(None, sector, message)
     return None
 

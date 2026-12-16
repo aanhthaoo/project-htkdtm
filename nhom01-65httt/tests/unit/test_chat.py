@@ -803,3 +803,25 @@ def test_chat_llm_khong_duoc_goi_khi_duong_du_phong_da_tra_loi(monkeypatch):
     resp = chat_mod.chat(chat_mod.ChatRequest(message="khối ngoại VNM 5 phiên"), SimpleNamespace(id=903))
     assert "5 phiên gần nhất" in resp.answer
 
+@pytest.mark.parametrize(
+    ("msg", "generic"),
+    [
+        ("tin tức mới nhất", True),
+        ("Tin tức chứng khoán hôm nay có gì", True),
+        ("cho tôi xem 3 tin mới nhất", True),
+        ("Hòa Phát tin tức có gì", False),  # tên riêng: không trả tin ngẫu nhiên
+        ("tin về Vinamilk", False),
+    ],
+)
+def test_tin_chung_chung_khac_tin_co_ten_rieng(routes, msg, generic):
+    got, _ = routes(msg)
+    assert (got == "news") is generic
+
+
+@pytest.mark.parametrize(
+    "msg",
+    ["độ chính xác dự báo", "mô hình dự báo đúng được bao nhiêu phần trăm", "dự báo có chính xác không", "tỷ lệ đúng của mô hình"],
+)
+def test_hoi_do_chinh_xac_khong_bi_nhanh_du_bao_bat_truoc(routes, msg):
+    assert routes(msg)[0] == "accuracy"
+
