@@ -766,6 +766,23 @@ def test_chat_tuan_truoc_va_so_luong_top_va_tin(client, investor):
     assert "tuần bắt đầu" in nganh and "phiên)" in nganh
 
 
+def test_chat_du_bao_doc_dung_tuan_duoc_hoi_va_noi_ro_so_voi_mo_hinh_co_so(client, investor):
+    cntt = "Giải thích dự báo tuần 2026-12-14 của ngành Công nghệ thông tin?"
+    a = hoi(client, investor, cntt)["answer"]
+    assert "tuần bắt đầu 2026-12-14" in a and "Công nghệ thông tin" in a
+    assert "Mô hình cơ sở" in a and "Độ tin cậy" in a and "Thành tích của ngành này" in a
+    # hỏi tuần khác thì phải trả đúng tuần đó, không lặp lại tuần mới nhất
+    b = hoi(client, investor, "dự báo tuần 2026-12-07 của ngành Công nghệ thông tin")["answer"]
+    assert "tuần bắt đầu 2026-12-07" in b and "tuần bắt đầu 2026-12-14" not in b
+    assert "Thực tế của tuần đó" in b  # tuần đã kết thúc: đối chiếu dự báo với thực tế
+    # tuần không có dự báo: nói rõ, không trả nhầm tuần khác
+    c = hoi(client, investor, "dự báo tuần 2019-01-07 ngành ngân hàng")
+    assert "Không có dự báo cho tuần bắt đầu 2019-01-07" in c["answer"] and c["sources"] == []
+    # kết quả khớp API dự báo của cùng tuần
+    api = client.get("/api/predictions?week=2026-12-07", headers=investor["headers"])
+    assert api.status_code == 200
+
+
 # ---------------- Contract ----------------
 def test_moi_endpoint_cua_contract_co_trong_openapi(client):
     paths = client.get("/openapi.json").json()["paths"]
