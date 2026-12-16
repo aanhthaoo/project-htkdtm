@@ -18,12 +18,12 @@ Các tệp mẫu trong src/ingestion/templates/ được giữ nguyên để ph�
 
 | Chỉ tiêu | Nguồn | Ngày truy cập |
 |---|---|---|
-| CPI | Báo cáo kinh tế – xã hội của Cục Thống kê | Bổ sung theo ngày truy cập thực tế |
-| IIP | Báo cáo kinh tế – xã hội của Cục Thống kê | Bổ sung theo ngày truy cập thực tế |
-| Xuất khẩu | Báo cáo kinh tế – xã hội của Cục Thống kê | Bổ sung theo ngày truy cập thực tế |
-| Nhập khẩu | Báo cáo kinh tế – xã hội của Cục Thống kê | Bổ sung theo ngày truy cập thực tế |
-| Nhà đầu tư cá nhân | Báo cáo giao dịch theo tuần | Chờ đối chiếu |
-| ETF | Báo cáo dòng vốn ETF | Chờ đối chiếu |
+| CPI | Báo cáo kinh tế – xã hội của Cục Thống kê | Đủ 09/2020–11/2026 (mục 8) |
+| IIP | Báo cáo kinh tế – xã hội và bài Chỉ số sản xuất công nghiệp của Cục Thống kê | 59/75 tháng (mục 8) |
+| Xuất khẩu | Báo cáo kinh tế – xã hội của Cục Thống kê | Đủ 09/2020–11/2026 (mục 8) |
+| Nhập khẩu | Báo cáo kinh tế – xã hội của Cục Thống kê | Đủ 09/2020–11/2026 (mục 8) |
+| Nhà đầu tư cá nhân | Bản tin sáng SSI Research (GTGD theo loại nhà đầu tư theo tuần trên HOSE) | 38 tuần 10/2024–07/2025 (mục 9) |
+| ETF | Bản tin sáng SSI Research, mục Cập nhật ETF (nguồn Bloomberg, SSI) | 5 quỹ lớn 10/2024–11/2026 (mục 10) |
 
 URL cụ thể và ngày công bố cần được đối chiếu với từng dòng dữ liệu trong CSV.
 
@@ -166,6 +166,74 @@ Kết quả truy vấn `COUNT(*)` trực tiếp trên PostgreSQL, database `bi_d
 - Toàn bộ 7 model dbt được lựa chọn thực thi thành công và 11/11 data test đạt yêu cầu, không phát sinh lỗi hoặc cảnh báo.
 - Dữ liệu đã được đưa vào DW để phục vụ các chức năng phân tích và dự báo của hệ thống.
 
-## 8. Hạn chế
+## 8. Bổ sung vĩ mô 09/2020–11/2026 (13/12/2026)
 
-Dữ liệu lịch sử chưa đầy đủ. Tiếp tục bổ sung từ các nguồn đã xác minh và thông báo cho TV1, TV3, TV5 sau khi hoàn thành nạp và kiểm thử dữ liệu.
+`macro_monthly.csv` nay có 284 dòng: giữ nguyên 26 dòng ở trên, thêm 258 dòng.
+
+**Cách lấy số**
+- Nguồn: báo cáo tình hình kinh tế – xã hội hằng tháng của NSO (75 tháng liên tục). Mỗi số lấy từ báo cáo của chính tháng đó, tức số công bố lần đầu, không dùng số đã điều chỉnh về sau.
+- Số được trích bằng công cụ: tìm câu nhắc đúng chỉ tiêu và đúng tháng trong toàn văn báo cáo. Mỗi dòng kèm đường dẫn nguồn. Câu gốc của từng số được lưu riêng để người kiểm đối chiếu. Không có câu khớp thì để trống, không suy ra.
+- `published_date` là ngày NSO đăng bài. Đến 07/2024, NSO đăng báo cáo vào ngày 29 của chính tháng (số ước tính), nên `published_date` đặt bằng ngày cuối tháng và ngày đăng thật ghi ở cột `note`.
+- IIP tháng cuối quý (3, 6, 9, 12) không có trong báo cáo quý, vì báo cáo quý chỉ ghi IIP của cả quý. 10 tháng loại này lấy từ bài "Chỉ số sản xuất công nghiệp tháng X" của NSO, cột `source` trỏ tới bài đó.
+
+**Kiểm tra**
+- Cả 26 dòng nhập tay trước đó khớp đúng với số trích được.
+- Người kiểm đối chiếu với báo cáo gốc 26 dòng (10% phần thêm mới, chọn ngẫu nhiên theo từng chỉ tiêu): đúng 26/26.
+- Giá trị nằm trong khoảng hợp lý. Các bước nhảy lớn giữa hai tháng liền nhau rơi vào tháng Tết.
+- Có 2 ô bài NSO viết không rõ tháng: IIP 09/2026 (bài ghi nhầm "tháng Sáu") và IIP 11/2026. Cả hai trùng với số đã nhập tay trước đó.
+- `load-csv macro --dry-run`: hợp lệ 284 dòng. Sau khi nạp: `raw.manual_macro_monthly`, `stg.stg_macro_manual` và `dw.ds_macro_monthly` đều có 284 dòng. `dbt build --select "source:raw.manual_macro_monthly+"`: PASS 14/14.
+
+| Chỉ tiêu | Số tháng có số / 75 | Thiếu |
+|---|:---:|---|
+| CPI_YOY | 75 | |
+| EXPORT_USD_BN | 75 | |
+| IMPORT_USD_BN | 75 | |
+| IIP_YOY | 59 | 16 tháng cuối quý NSO không công bố IIP tháng: 09/2020, 12/2020, 03–12/2021 (4 tháng), 03, 06, 12/2022, 03, 09, 12/2023, 03/2024, 03, 06, 09/2025 |
+
+## 9. Bổ sung nhà đầu tư cá nhân (14/12/2026)
+
+`individual_investors_weekly.csv` nay có 38 tuần, từ 07/10/2024 đến 21/07/2025: giữ nguyên 3 dòng cũ (khớp đúng số trích), thêm 35 dòng.
+
+**Cách lấy số**
+- Nguồn: bản tin sáng SSI Research đầu mỗi tuần, mục "Giao dịch theo loại NĐT", biểu đồ "GTGD theo loại nhà đầu tư theo tuần trên HOSE", cột "Cá nhân trong nước". Mỗi dòng có đường dẫn PDF; cột `note` ghi ngày bản tin, số trang và khoảng ngày của tuần.
+- Số được trích bằng công cụ từ chữ trong PDF. Chỉ nhận tuần khi mua − bán bằng đúng số ròng in trong bản tin.
+- Bỏ bảng "tuần" của bản tin giữa tuần, vì bảng đó chỉ gồm các phiên của tuần đang chạy (ví dụ bản tin 08/10/2024 chỉ có phiên 07/10).
+- Tuần có ngày nghỉ đầu tuần vẫn quy về thứ Hai (ví dụ tuần 07/04/2025 chỉ có 4 phiên, ghi trong `note`).
+
+**Kiểm tra**
+- Mua và bán của cá nhân từng tuần không vượt tổng giá trị giao dịch cùng tuần trong `dw.mv_market_daily_kpi`. Tổng 4 nhóm nhà đầu tư theo SSI lệch khoảng 2% so với kho.
+- Người kiểm đối chiếu với PDF gốc 4 dòng (10% phần thêm mới): đúng 4/4.
+- Nạp: `raw.manual_individual_weekly` và `dw.fact_individual_flow_weekly` có 38 dòng; `dbt build --select "source:raw.manual_individual_weekly+"` PASS 9/9.
+
+**Giới hạn**
+- Không có số trước 10/2024: máy chủ SSI không còn bản tin cũ hơn. Từ 08/2025, bản tin không còn mục này.
+- **Chuỗi gãy từ tuần 05/05/2025.** Ngày đó HOSE chuyển sang hệ thống KRX và SSI phân loại lại nhà đầu tư: "tổ chức trong nước" tăng từ khoảng 10 lên 42 nghìn tỷ/tuần, "cá nhân trong nước" giảm tương ứng (tỷ lệ mua của cá nhân trên tổng giá trị giao dịch từ khoảng 0,8 xuống 0,37), trong khi tổng 4 nhóm vẫn khớp với kho. Hai đoạn trước và sau mốc này không so sánh trực tiếp được. Các dòng sau mốc có ghi chú trong `note`.
+- Thiếu 5 tuần trong khoảng:
+  - 30/09/2024: chỉ có bản tin giữa tuần.
+  - 27/01/2025: nghỉ Tết.
+  - 14/04/2025 và 14/07/2025: bản tin không có mục này.
+  - 28/04/2025: đã loại, vì tổng 4 nhóm theo SSI là 43.756 tỷ cho 2 phiên, trong khi kho ghi 28.031 tỷ (lệch 56%) và không xác minh được.
+
+## 10. Bổ sung dòng vốn ETF (14/12/2026)
+
+`etf_flows_monthly.csv` nay có 139 dòng. 9 dòng cũ (07 và 09/2024) giữ nguyên. Thêm 130 dòng: dòng vốn ròng hằng tháng của 5 quỹ lớn (Fubon FTSE Vietnam ETF, DCVFMVN DIAMOND ETF, DCVFMVN30 ETF, VanEck Vietnam ETF, Xtrackers FTSE Vietnam ETF), từ 10/2024 đến 11/2026.
+
+**Cách lấy số**
+- Nguồn: bảng "Cập nhật ETF" trong bản tin sáng SSI Research (dữ liệu Bloomberg, SSI), có lũy kế dòng vốn từ đầu năm cho từng quỹ.
+- Mốc cuối tháng M là bản tin ngày giao dịch đầu tiên của tháng M+1. Dòng vốn tháng M bằng lũy kế ở mốc tháng M trừ lũy kế ở mốc tháng trước; với tháng 1, dòng vốn bằng chính lũy kế.
+- Bảng ở dạng chữ trong PDF (6 tháng) thì trích trực tiếp. Bảng ở dạng ảnh thì đọc ảnh, đối chiếu với OCR, rồi người kiểm toàn bộ. Cột `note` ghi bản tin, phép tính và cách xử lý mốc.
+- Từ năm 2026, bảng có thêm cột "1 Năm" sau cột lũy kế năm; số lấy từ cột "2026".
+- Ba mốc xử lý riêng:
+  - 09/2024 và 03/2025: lũy kế ở bản tin gần nhất trừ dòng vốn các ngày đầu tháng có trong cùng bảng.
+  - 12/2025: không có bản tin 02/01/2026; dùng bản tin 05/01/2026, bản này vẫn ghi cột lũy kế năm 2025, và dòng vốn ngày 02/01 của 5 quỹ đều bằng 0.
+
+**Kiểm tra**
+- So dòng vốn tháng tính ra với cột "1M" của cùng bản tin: 118/130 ô lệch không quá 50 tỷ. 12 ô lệch lớn hơn chủ yếu do cửa sổ 1M không trùng tháng dương lịch. Ô lệch lớn nhất là Fubon 10/2025 (−748 so với 1M −2.049); giữ số tính từ lũy kế vì lũy kế nhất quán qua 3 bản tin liên tiếp.
+- Người kiểm đối chiếu toàn bộ 130 dòng với bản tin gốc: đúng hết.
+- Nạp: `raw.manual_etf_monthly` và `dw.fact_etf_flow_monthly` có 139 dòng; `dbt build --select "source:raw.manual_etf_monthly+"` PASS 8/8.
+
+## 11. Hạn chế
+
+- Vĩ mô: 16 ô IIP để trống như bảng ở mục 8, không nội suy.
+- Nhà đầu tư cá nhân: chỉ có 10/2024–07/2025 và chuỗi gãy từ 05/05/2025 (mục 9).
+- ETF: chỉ có 5 quỹ lớn từ 10/2024; các quỹ nhỏ (dưới vài chục tỷ mỗi tháng) chưa nhập. Máy chủ SSI không còn bản tin trước 10/2024. Với quỹ ngoại, SSI thường cập nhật trễ 1 phiên, nên mốc tháng của quỹ ngoại có thể lệch 1 phiên so với quỹ nội.

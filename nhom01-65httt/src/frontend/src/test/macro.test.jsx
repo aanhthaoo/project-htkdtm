@@ -38,6 +38,8 @@ it("đổi từ chuỗi ngày sang tháng và hiển thị đúng ngày công b�
   expect(screen.getByText("Chưa có dữ liệu trong khoảng đang xem: IIP_YOY, EXPORT_USD_BN, IMPORT_USD_BN.")).toBeVisible();
   expect(screen.getByText("2026-11-05")).toHaveAttribute("datetime", "2026-11-05");
   expect(screen.getByRole("columnheader", { name: "Ngày cuối kỳ" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Dashboard Vĩ mô và khối ngoại" })).toBeVisible();
+  expect(globalThis.fetch.mock.calls.some(([u]) => String(u.pathname ?? u).includes("/api/superset/embed/macro"))).toBe(true);
   expect(globalThis.fetch.mock.calls.filter(([url]) => url.pathname === "/api/macro/series").at(-1)[0].searchParams.get("codes"))
     .toBe("CPI_YOY,IIP_YOY,EXPORT_USD_BN,IMPORT_USD_BN");
   expect(screen.getByLabelText("Chỉ số")).toHaveValue("");

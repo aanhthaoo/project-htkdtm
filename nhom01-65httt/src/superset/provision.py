@@ -70,6 +70,7 @@ class Superset:
             "allow_dml": False,
             "allow_ctas": False,
             "allow_cvas": False,
+            "uuid": spec.DATABASE_UUID,
         }
         if existing:
             self.call("PUT", f"database/{existing['id']}", json=payload)
@@ -128,6 +129,10 @@ class Superset:
         if not ds.test_chart:
             return None
         name, viz, extra = ds.test_chart
+        return self.upsert_chart(ds_id, ds, name, viz, extra)
+
+    def upsert_chart(self, ds_id: int, ds: spec.Dataset, name: str, viz: str, extra: dict) -> int:
+        """Tạo hoặc cập nhật biểu đồ theo tên (biểu đồ thử của dataset hoặc biểu đồ trong spec.CHARTS)."""
         extra = dict(extra)
         sql_filter = extra.pop("adhoc_filters_sql", None)
         params = {
@@ -160,6 +165,10 @@ class Superset:
         return self.call("POST", "chart/", json=payload)["id"]
 
     # ---- dashboard và nhúng ----
+    def missing_charts(self, dash: spec.DashboardSpec) -> list[str]:
+        """Biểu đồ của dashboard chưa có trong Superset (biểu đồ dựng tay nằm trong zip dashboards/)."""
+        return [n for n in dash.chart_names if not self.find("chart", "slice_name", n)]
+
     def ensure_dashboard(self, dash: spec.DashboardSpec) -> tuple[int, str]:
         """Tạo (hoặc cập nhật) dashboard, gắn biểu đồ, bật nhúng. Trả (id dashboard, uuid nhúng)."""
         existing = self.find("dashboard", "slug", dash.slug)
@@ -172,8 +181,15 @@ class Superset:
         for name in dash.chart_names:
             chart = self.find("chart", "slice_name", name)
             if not chart:
-                raise RuntimeError(f"Chưa có biểu đồ {name}; chạy provision không kèm --no-charts")
-            self.call("PUT", f"chart/{chart['id']}", json={"dashboards": [dash_id]})
+                raise RuntimeError(
+                    f"Chưa có biểu đồ {name}; chạy provision không kèm --no-charts, "
+                    "hoặc nạp zip trong src/superset/dashboards/ trước"
+                )
+            # giữ các dashboard đã gắn (biểu đồ dùng chung nhiều dashboard), chỉ thêm dashboard này
+            current = self.call("GET", f"chart/{chart['id']}")["result"].get("dashboards", [])
+            ids = sorted({d["id"] for d in current} | {dash_id})
+            self.call("PUT", f"chart/{chart['id']}", json={"dashboards": ids})
+        self.ensure_shared_filters(dash_id, dash)
         embedded = self.s.get(f"{self.base}/api/v1/dashboard/{dash_id}/embedded", timeout=60)
         if embedded.status_code == 200:
             return dash_id, embedded.json()["result"]["uuid"]
@@ -181,6 +197,31 @@ class Superset:
             "result"
         ]
         return dash_id, result["uuid"]
+
+    def ensure_shared_filters(self, dash_id: int, dash: spec.DashboardSpec) -> int:
+        """Gắn bộ lọc dùng chung (spec.SHARED_FILTERS) vào dashboard; giữ nguyên thiết lập và bộ lọc khác. Trả số bộ lọc."""
+        chart_dataset: dict[int, int] = {}
+        for name in dash.chart_names:
+            chart = self.find("chart", "slice_name", name)
+            params = json.loads(
+                self.call("GET", f"chart/{chart['id']}")["result"]["params"] or "{}"
+            )
+            if "__" in str(params.get("datasource", "")):
+                chart_dataset[chart["id"]] = int(str(params["datasource"]).split("__")[0])
+        columns: dict[int, set[str]] = {}
+        has_time: dict[int, bool] = {}
+        for ds_id in set(chart_dataset.values()):
+            ds = self.call("GET", f"dataset/{ds_id}")["result"]
+            columns[ds_id] = {c["column_name"] for c in ds["columns"]}
+            has_time[ds_id] = bool(ds.get("main_dttm_col"))
+        shared = spec.shared_filter_config(chart_dataset, columns, has_time)
+        dash_meta = self.call("GET", f"dashboard/{dash_id}")["result"]
+        meta = json.loads(dash_meta.get("json_metadata") or "{}")
+        ours = {f[0] for f in spec.SHARED_FILTERS}
+        others = [f for f in meta.get("native_filter_configuration", []) if f.get("id") not in ours]
+        meta["native_filter_configuration"] = others + shared
+        self.call("PUT", f"dashboard/{dash_id}", json={"json_metadata": json.dumps(meta)})
+        return len(shared)
 
     # ---- truy vấn dữ liệu (dùng cho kiểm thử) ----
     def query(
@@ -265,16 +306,38 @@ def main() -> int:
     uri = f"postgresql+psycopg2://bi_readonly:{os.environ['BI_READONLY_PASSWORD']}@postgres:5432/bi_dw"
     db_id = sup.ensure_database(uri)
     print(f"Kết nối {spec.DATABASE_NAME}: id {db_id}")
+    ds_ids: dict[str, int] = {}
     for ds in spec.DATASETS:
         ds_id = sup.ensure_dataset(db_id, ds)
+        ds_ids[ds.table] = ds_id
         chart_id = sup.ensure_chart(ds_id, ds) if charts else None
         print(
             f"  dataset {ds.table}: id {ds_id}, {len(ds.metrics)} metric, biểu đồ thử: {chart_id}"
         )
     if charts:
+        for c in spec.CHARTS:
+            chart_id = sup.upsert_chart(
+                ds_ids[c.table], spec.BY_TABLE[c.table], c.name, c.viz, c.params
+            )
+            print(f"  biểu đồ {c.name}: id {chart_id}")
+        skipped = []
         for dash in spec.DASHBOARDS:
+            # kiểm tra trước khi tạo, để lần chạy đầu (chưa nạp zip) không để lại dashboard rỗng
+            # chiếm slug và làm hỏng bước import zip
+            missing = sup.missing_charts(dash)
+            if missing:
+                skipped.append(dash.slug)
+                print(
+                    f"  BỎ QUA dashboard {dash.slug}: thiếu {len(missing)} biểu đồ (vd. {missing[0]})"
+                )
+                continue
             dash_id, uuid = sup.ensure_dashboard(dash)
             print(f"  dashboard {dash.slug}: id {dash_id}, nhúng {uuid}")
+        if skipped:
+            print(
+                f"Còn {len(skipped)} dashboard chưa dựng ({', '.join(skipped)}): nạp zip trong "
+                "src/superset/dashboards/ (superset import-dashboards) rồi chạy lại provision.py."
+            )
     print("Xong.")
     return 0
 

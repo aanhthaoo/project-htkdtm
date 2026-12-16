@@ -18,6 +18,8 @@ Cả 4 dataset dòng tiền (`ds_flow_daily`, `ds_sector_flow_weekly`, `ds_stock
 | Nhóm nhà đầu tư | `investor_type` | `ds_flow_daily`, `ds_sector_flow_weekly`, `ds_stock_flow_daily`, `ds_market_flow_series` |
 | Nhóm vốn hóa | `cap_group` | `ds_flow_daily`, `ds_stock_flow_daily`, `ds_stock_daily` |
 
+**Đã gắn vào dashboard (14/12/2026).** `python src/superset/provision.py` gắn 5 bộ lọc trên (thời gian theo cột thời gian chính, sàn `exchange`, ngành `icb_l2_name_vi`, nhóm nhà đầu tư `investor_type`, nhóm vốn hóa `cap_group`) vào cả 6 dashboard, định nghĩa ở `spec.SHARED_FILTERS`. Mỗi bộ lọc chỉ áp cho biểu đồ có cột đó; biểu đồ khác bị loại khỏi phạm vi; dashboard không có biểu đồ nào dùng được thì không có bộ lọc đó (ví dụ `forecast` chỉ có thời gian và ngành, `macro` chỉ có thời gian và nhóm nhà đầu tư). Kiểm tra 14/12: mọi biểu đồ trong phạm vi truy vấn được khi áp bộ lọc, không lỗi. Khi nhúng, thanh bộ lọc thu gọn sẵn (`SupersetEmbed.jsx`).
+
 ## Dataset và metric
 
 ### ds_flow_daily: dòng tiền ngày × ngành × sàn × nhóm vốn hóa × nhóm NĐT (chỉ cổ phiếu)
@@ -121,9 +123,58 @@ Dự báo chiều dòng tiền khối ngoại theo ngành ICB cấp 2 × tuần 
 
 **Khi trình bày:** độ chính xác xấp xỉ mô hình cơ sở "tuần sau giống tuần này" (xem `ml_ket_qua.md`); nên hiển thị lưu ý đầu tư.
 
+### ds_macro_monthly: vĩ mô tháng nhập tay
+Chỉ số tháng do TV4 nhập (`CPI_YOY`, `IIP_YOY` theo %, `EXPORT_USD_BN`, `IMPORT_USD_BN` theo tỷ USD), nguồn `manual_csv`. Cột: `period_start`, `period_end`, `published_date`, `indicator_code`, `indicator_name`, `unit`, `value`, `pct_change_prev`.
+
+| Metric | Ý nghĩa |
+|--------|---------|
+| `value` | Giá trị (lọc một chỉ số) |
+| `n_periods` | Số kỳ có số liệu |
+
+**Khi trình bày:** luôn kèm `published_date`; số liệu tháng chỉ được biết từ ngày công bố (R6). Kỳ không có số liệu thật thì để trống, không nội suy.
+
+### ds_individual_weekly: nhà đầu tư cá nhân theo tuần
+Mua/bán của nhà đầu tư cá nhân trong nước toàn thị trường theo tuần (nhập tay từ báo cáo tuần), đặt cạnh khối ngoại ròng và tổng giá trị giao dịch cổ phiếu cùng tuần trong kho. Cột: `week_start_date`, `buy_value_bn`, `sell_value_bn`, `net_value_bn`, `foreign_net_bn`, `market_value_bn`, `n_sessions`, `individual_share`, `source`.
+
+| Metric | Ý nghĩa |
+|--------|---------|
+| `net_value_bn` | Cá nhân mua/bán ròng (tỷ đồng) |
+| `foreign_net_bn` | Khối ngoại ròng cùng tuần (tỷ đồng) |
+| `individual_share` | Tỷ trọng giao dịch của cá nhân: (mua + bán) / (2 × tổng giá trị giao dịch cùng tuần); lớn hơn 1 là dấu hiệu số liệu nhập sai |
+
+### ds_etf_monthly: dòng vốn ETF theo tháng
+Dòng vốn ròng vào từng quỹ ETF theo tháng (nhập tay từ báo cáo quỹ), cạnh khối ngoại ròng toàn thị trường cùng tháng. Cột: `month_start_date`, `etf_name`, `net_flow_bn`, `market_foreign_net_bn`, `source`.
+
+| Metric | Ý nghĩa |
+|--------|---------|
+| `net_flow_bn` | Dòng vốn ETF ròng (tỷ đồng) |
+| `market_foreign_net_bn` | Khối ngoại ròng toàn thị trường (tỷ đồng); một giá trị mỗi tháng nên dùng `MAX`, không cộng theo quỹ |
+
+### ds_recommendation: khuyến nghị ngành theo tuần
+Khuyến nghị tăng/giảm/giữ tỷ trọng ngành ICB cấp 2 theo tuần của lần chạy quy tắc mới nhất (`docs/ml_ket_qua.md` mục 5), giống `/api/recommendations`. Cột: `week_start`, `icb_l2_code`, `icb_l2_name_vi`, `action`, `action_vi`, `confidence`, `score`, `signals`, `has_reversal`, `has_mismatch`, `reason`, `prob_inflow`, `made_at`.
+
+| Metric | Ý nghĩa |
+|--------|---------|
+| `n_sectors` | Số ngành |
+| `avg_score` | Điểm trung bình |
+| `n_reversal` | Số ngành có tín hiệu đảo chiều |
+| `n_mismatch` | Số ngành lệch pha giữa cảm xúc tin và dòng tiền |
+
+**Khi trình bày:** dùng đúng thuật ngữ "tăng/giảm/giữ tỷ trọng", không viết "nên mua/nên bán"; kèm lưu ý đầu tư (R7).
+
+### ds_prediction_accuracy: độ chính xác dự báo cạnh mô hình cơ sở
+Độ chính xác dự báo chiều dòng tiền (chân trời 1 tuần, mô hình mới nhất) theo tuần mục tiêu, cạnh mô hình cơ sở "tuần sau giống tuần này"; cùng công thức `/api/predictions/accuracy`. Cột: `target_week_start`, `accuracy`, `baseline_accuracy`, `n_sectors`, `n_baseline`.
+
+| Metric | Ý nghĩa |
+|--------|---------|
+| `accuracy` | Độ chính xác mô hình, có trọng số theo số ngành |
+| `baseline_accuracy` | Độ chính xác mô hình cơ sở, có trọng số theo số ngành có tuần trước |
+
+**Khi trình bày:** luôn vẽ hai đường cạnh nhau; dự báo chiều dòng tiền chưa vượt mô hình cơ sở có ý nghĩa thống kê (`ml_ket_qua.md` mục 2).
+
 ## Lưu ý khi dựng biểu đồ
 
-- Dữ liệu dòng tiền dùng **ngày giao dịch**; các ngày khối ngoại thiếu hoặc không đủ (16 ngày, xem `bao_cao_nguon.md`) đã bị loại khỏi dòng tiền, nên chuỗi có thể có khoảng trống nhỏ.
+- Dữ liệu dòng tiền dùng **ngày giao dịch**; ngày khối ngoại thiếu hoặc không đủ bị loại khỏi dòng tiền. Từ 14/12/2026, 18 phiên VNDirect thiếu trong lịch sử đã được bù từ Vietcap nên chuỗi lịch sử không còn khoảng trống; chỉ phiên mới nhất có thể trống tạm thời nếu nguồn trễ (xem `bao_cao_nguon.md`).
 - Dữ liệu được làm mới khi chạy `python src/dbt_dw/run.py run`. Các dataset dạng bảng tổng hợp (`ds_flow_daily`, `ds_market_flow_series`, `ds_stock_daily`) cần dbt chạy lại mới có số mới; Superset tự bỏ qua bộ nhớ đệm khi bấm "Làm mới".
 - Chỉ dùng cột và metric đã liệt kê. Nếu cần metric mới dùng chung, thêm vào `spec.py` để cả nhóm cùng dùng và được kiểm thử.
 - Kiểm thử: `pytest -m smoke tests/smoke/test_superset.py` so từng metric với truy vấn SQL gốc trên bảng fact.

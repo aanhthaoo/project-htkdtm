@@ -4,11 +4,21 @@
 - **Tên đề tài:** Hệ thống phân tích dòng tiền và luân chuyển ngành trên thị trường chứng khoán Việt Nam (BI + AI)
 - **Môn học:** Hệ Thống Kinh Doanh Thông Minh (HTKDTM)
 - **Lớp học phần:** 65HTTT
-- **Trạng thái:** giai đoạn 1 (nền tảng và mô hình, TV1) đã xong và đóng gói bàn giao; TV2–TV5 làm tiếp theo `docs/Ke_hoach_thuc_hien_BTL_Nhom01.md`. Báo cáo bàn giao: `docs/ban_giao_GD1.md`.
+- **Trạng thái (14/12/2026):**
+  - Giai đoạn 1 (nền tảng và mô hình, TV1) đã xong; báo cáo bàn giao ở `docs/ban_giao_GD1.md`.
+  - Giai đoạn 2 (website, dashboard, n8n, nhãn cảm xúc của TV2–TV5) đã gộp.
+  - Giai đoạn 3 đã làm:
+    - nạp số liệu nhập tay thật (vĩ mô, ETF, nhà đầu tư cá nhân);
+    - huấn luyện lại mô hình (`docs/ml_ket_qua.md`);
+    - chốt 5 insight (`docs/insight_nhap.md`);
+    - 6 dashboard nhúng kèm bộ lọc dùng chung, đã kiểm tra dựng lại từ đầu (mục 3.5b);
+    - kiểm thử n8n (`docs/loi_kiem_thu.md`).
+  - Còn lại: báo cáo cuối kỳ, slide, rà giao diện thủ công và tập demo.
+  - `insight_nhap.md` là bản insight đã chốt (giữ tên tệp cũ).
 
 ## 2. Cấu trúc thư mục
 - `danhsachnhom.md`: Danh sách thành viên và phân công nhiệm vụ.
-- `docs/`: Tài liệu: kế hoạch, thiết kế kho (`thiet_ke_kho.md`), API contract (`api_contract.md`, `openapi.json`), Superset (`superset_dataset_metric.md`), mô hình (`ml_ket_qua.md`), insight nháp (`insight_nhap.md`), bàn giao (`ban_giao_GD1.md`, `kiem_thu_tu_dau.md`), ghi chú nguồn dữ liệu (`bao_cao_nguon.md`, `danh_gia_nguon_du_lieu.md`).
+- `docs/`: Tài liệu: kế hoạch, thiết kế kho (`thiet_ke_kho.md`), API contract (`api_contract.md`, `openapi.json`), Superset (`superset_dataset_metric.md`), mô hình (`ml_ket_qua.md`), insight (`insight_nhap.md`), nhật ký kiểm thử (`loi_kiem_thu.md`), số liệu nhập tay (`nhap_lieu_thu_cong.md`, `nhap_lieu/`), bàn giao (`ban_giao_GD1.md`, `kiem_thu_tu_dau.md`), ghi chú nguồn dữ liệu (`bao_cao_nguon.md`, `danh_gia_nguon_du_lieu.md`).
 - `src/`: mã nguồn: `ingestion/` (thu thập, nạp CSV nhập tay), `etl/` (làm sạch tin, kiểm tra chất lượng), `dbt_dw/` (kho dữ liệu), `ml/` (cảm xúc, phân cụm, dự báo, khuyến nghị), `backend/` (FastAPI), `frontend/` (React), `superset/`, `n8n/`, `etl_runner/`, `database/` (khởi tạo PostgreSQL), `handover/` (kiểm tra bàn giao, gói seed).
 - `tests/`: `unit/` (không cần Docker), `smoke/` (cần hệ thống chạy). `tools/`: hook Git. `data/`: dữ liệu và bộ nhớ đệm, **không đưa vào git**.
 
@@ -92,6 +102,27 @@ python src/superset/provision.py                   # tạo/cập nhật kết n�
 pytest -m smoke tests/smoke/test_superset.py       # mỗi metric phải khớp SQL gốc trên bảng fact
 ```
 Danh sách dataset, metric, bộ lọc dùng chung: `docs/superset_dataset_metric.md`. Định nghĩa gốc: `src/superset/spec.py`.
+
+Dựng đủ 6 dashboard (máy mới hoặc sau khi mất volume Superset), từ thư mục nhom01-65httt/:
+```bash
+python src/superset/provision.py      # lần 1: kết nối BI_DW (uuid cố định, trùng zip), dataset, biểu đồ khai báo bằng mã;
+                                      #        dashboard có biểu đồ dựng tay sẽ "BỎ QUA" vì chưa nạp zip
+docker cp src/superset/dashboards/overview.zip htkdtm_nhom01-superset-1:/tmp/overview.zip
+docker exec htkdtm_nhom01-superset-1 superset import-dashboards -p /tmp/overview.zip -u <SUPERSET_ADMIN_USER>
+#   lặp lại cho sector-rotation, investors, flow-sentiment, forecast, macro
+python src/superset/provision.py      # lần 2: gắn biểu đồ mới, dựng dashboard macro, bật nhúng cả 6
+```
+**Đã kiểm tra dựng từ đầu (14/12/2026)** trên dự án compose tách biệt `htkdtm_verify` (Superset mới, volume mới, cổng khác; không đụng dự án chính). Dữ liệu `stg` và `dw` được phục hồi từ bản xuất của hệ thống chính. Kết quả theo đúng ba bước trên:
+- provision lần 1: dựng `macro` (toàn biểu đồ khai báo bằng mã) và 2 dashboard mẫu; bỏ qua 5 dashboard chờ zip.
+- Nạp 6 zip: không lỗi.
+- provision lần 2: đủ 6 dashboard, bật nhúng, gắn 5 bộ lọc dùng chung; không tạo dashboard trùng.
+- Phân quyền qua backend: khách chỉ thấy và mở được `overview` (5 dashboard còn lại trả 401); nhà đầu tư mở được cả 6.
+- Thời gian: lấy token nhúng 0,1–0,2 giây; chạy song song mọi truy vấn biểu đồ (bỏ cache) 0,5–1,2 giây mỗi dashboard. Không tính thời gian trình duyệt vẽ biểu đồ, chưa đo bằng trình duyệt.
+- Không biểu đồ nào lỗi hay rỗng.
+
+Dự án kiểm tra đã được gỡ sau đó.
+
+Xuất lại sau khi sửa trên giao diện: `GET /api/v1/dashboard/export/?q=!(<id>)` (hoặc nút Export) rồi ghi đè `src/superset/dashboards/<slug>.zip`. Unit test `test_zip_dashboard_dung_uuid_ket_noi_co_dinh` chặn zip có uuid kết nối khác `spec.DATABASE_UUID` (zip như vậy không nạp được trên máy khác).
 
 ### 3.5c. Website, phân quyền, n8n
 ```bash

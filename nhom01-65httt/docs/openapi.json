@@ -175,6 +175,18 @@
             "title": "Alert Type",
             "type": "string"
           },
+          "business_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Date"
+          },
           "entity_code": {
             "title": "Entity Code",
             "type": "string"
@@ -202,6 +214,18 @@
             "title": "Alert Type",
             "type": "string"
           },
+          "business_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Date"
+          },
           "count": {
             "title": "Count",
             "type": "integer"
@@ -220,6 +244,11 @@
             },
             "title": "Recipients",
             "type": "array"
+          },
+          "skipped": {
+            "default": 0,
+            "title": "Skipped",
+            "type": "integer"
           }
         },
         "required": [
@@ -3581,7 +3610,7 @@
     },
     "/api/internal/alerts/dispatch": {
       "post": {
-        "description": "n8n gọi khi cần gửi cảnh báo: trả danh sách người dùng đã đăng ký nhận loại cảnh báo này cho mã/ngành này.",
+        "description": "n8n gọi khi cần gửi cảnh báo: trả người dùng đã đăng ký loại cảnh báo này cho mã/ngành này\nvà **chưa nhận** cùng loại + đối tượng trong ngày nghiệp vụ.\n\nMỗi người được trả về được ghi vào `app.alert_log` (khóa duy nhất: loại, đối tượng, ngày, người dùng),\nnên gọi lại trong cùng ngày không trả lại người đó (không gửi trùng email).",
         "operationId": "alerts_dispatch_api_internal_alerts_dispatch_post",
         "parameters": [
           {

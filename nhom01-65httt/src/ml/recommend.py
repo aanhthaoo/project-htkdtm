@@ -200,9 +200,10 @@ def combine(
     else:
         confidence = "low"
     parts = [REASON_TEXT[s].format(p=float(prob) if prob is not None else 0.0) for s in signals]
+    # Mô tả tín hiệu, không viết thành lời khuyên ("Nên ...") theo R7
     verb = {
-        "increase": "Nên tăng tỷ trọng",
-        "decrease": "Nên giảm tỷ trọng",
+        "increase": "Tín hiệu tăng tỷ trọng",
+        "decrease": "Tín hiệu giảm tỷ trọng",
         "hold": "Giữ nguyên tỷ trọng",
     }[action]
     reason = f"{verb}: " + "; ".join(parts) + "." if parts else f"{verb}: chưa có tín hiệu rõ."

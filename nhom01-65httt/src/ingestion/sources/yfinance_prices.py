@@ -56,4 +56,7 @@ def load(conn, start: date = date(2020, 9, 1)) -> int:
         db.mark_run(conn, "yfinance", "prices", ticker, "done", rows_loaded=n)
         total += n
         log.info("yfinance %s: %d dòng", ticker, n)
+    if total == 0:
+        # yfinance chỉ ghi log khi Yahoo từ chối, không ném lỗi: báo lỗi để `daily` và etl_runs ghi nhận
+        raise RuntimeError(f"yfinance không trả dòng nào cho {len(TICKERS)} chuỗi từ {start}")
     return total

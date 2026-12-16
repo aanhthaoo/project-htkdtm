@@ -113,6 +113,7 @@ Nhận xét:
 | `VNINDEX` không có trong `stock_prices` (0 dòng) | Lấy VN-Index từ CafeF |
 | Có dòng `type = None` trong tự doanh | Bỏ qua |
 | Là API không chính thức | Lưu thô vào `raw` ngay khi lấy; CafeF làm nguồn dự phòng |
+| **Phiên thiếu không tự hết** (bổ sung 12/2026; ngày 14/12/2026 đã bù đủ cả 18 phiên, `foreign_incomplete_days` = 0): 18 phiên từ 2023 có khối ngoại bằng 0 hoặc chỉ 79–119 mã, lấy lại nhiều tuần sau vẫn vậy (23/11/2026 lấy lại ngày 30/11 và 12/12 vẫn bằng 0). Lần lấy lại còn ghi đè số đã có bằng 0 | (1) Bộ nạp không cho phiên thiếu ghi đè phiên đủ đang có trong `raw` (`vndirect.protect_complete_days`). (2) Bù từ **Vietcap iQ** (`python -m ingestion.cli vietcap-foreign`, bảng `raw.vietcap_foreigns`): `stg_day_quality.foreign_source` chọn cả phiên theo một nguồn, VNDirect ưu tiên. Vietcap tách khớp lệnh và thỏa thuận; dùng tổng để cùng định nghĩa với VNDirect. **CafeF đã thử và loại**: chỉ có khớp lệnh, thiếu phần thỏa thuận (25/11/2026 thấp hơn VNDirect 63% vì VIC có 4.594,6 tỷ thỏa thuận); trên mã không có thỏa thuận thì CafeF khớp VNDirect ≤ 0,04%. Kiểm tra `foreign_cross_source` đối chiếu Vietcap với VNDirect trên các phiên trùng |
 
 ### 2.5. Khối ngoại của VNDirect khác CafeF ở giao dịch thỏa thuận (đã xác nhận)
 

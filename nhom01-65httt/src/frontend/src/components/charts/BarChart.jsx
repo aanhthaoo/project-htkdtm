@@ -8,6 +8,7 @@
 //   layout="vertical"
 //   valueFormatter={formatBn}
 // />
+import { cloneElement } from "react";
 import {
   Bar,
   CartesianGrid,
@@ -22,9 +23,12 @@ import {
 import ChartState from "./ChartState";
 import { SERIES_COLORS, formatNumber, signColor } from "./format";
 
-// Có width cố định thì vẽ thẳng, không thì co theo khung cha
+// Có width cố định thì vẽ thẳng; trong môi trường không có ResizeObserver (jsdom) tự gán width an toàn
 function Sized({ width, height, children }) {
   if (width) return children;
+  if (typeof ResizeObserver === "undefined") {
+    return cloneElement(children, { width: 520, height });
+  }
   return (
     <ResponsiveContainer width="100%" height={height}>
       {children}

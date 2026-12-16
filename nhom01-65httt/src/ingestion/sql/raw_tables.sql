@@ -65,6 +65,24 @@ CREATE TABLE IF NOT EXISTS raw.vnd_foreigns (
     PRIMARY KEY (code, trade_date)
 );
 
+-- Khối ngoại từ Vietcap iQ: nguồn dự phòng, chỉ lấy quanh các phiên VNDirect thiếu (sources/vietcap_foreign.py).
+-- buy_val, sell_val là tổng (khớp lệnh + thỏa thuận) như raw.vnd_foreigns; *_deal là phần thỏa thuận.
+-- Giá trị bằng đồng, khối lượng bằng cổ phiếu.
+CREATE TABLE IF NOT EXISTS raw.vietcap_foreigns (
+    symbol          TEXT NOT NULL,
+    trade_date      DATE NOT NULL,
+    buy_val         DOUBLE PRECISION,
+    sell_val        DOUBLE PRECISION,
+    buy_vol         DOUBLE PRECISION,
+    sell_vol        DOUBLE PRECISION,
+    buy_val_deal    DOUBLE PRECISION,
+    sell_val_deal   DOUBLE PRECISION,
+    total_room      DOUBLE PRECISION,
+    current_room    DOUBLE PRECISION,
+    fetched_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (symbol, trade_date)
+);
+
 CREATE TABLE IF NOT EXISTS raw.vnd_proprietary (
     code             TEXT NOT NULL,
     trade_date       DATE NOT NULL,

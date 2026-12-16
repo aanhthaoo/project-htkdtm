@@ -123,6 +123,54 @@ SELECT date_trunc('week', trade_date)::date AS week, sector,
 FROM s GROUP BY 1, 2
 """
 SECTOR_SQL = "SELECT icb_l2_code AS code, sector_key FROM dw.dim_sector WHERE sector_code = icb_l2_code || '_NA'"
+# Số liệu nhập tay (docs/nhap_lieu/): dùng theo ngày công bố, xem features.manual_features
+VN_MACRO_SQL = """
+SELECT i.code, m.value,
+       to_date(m.period_end_date_key::text, 'YYYYMMDD') AS period_end,
+       to_date(m.published_date_key::text, 'YYYYMMDD') AS published
+FROM dw.fact_macro_indicator m JOIN dw.dim_indicator i USING (indicator_key)
+WHERE m.source = 'manual_csv'
+"""
+ETF_FUNDS = (
+    "Fubon FTSE Vietnam ETF", "DCVFMVN DIAMOND ETF", "DCVFMVN30 ETF", "VanEck Vietnam ETF",
+    "Xtrackers FTSE Vietnam ETF",
+)  # fmt: skip
+# Chỉ chuỗi đồng nhất 5 quỹ từ bản tin SSI (từ 10/2024); ngày biết số = ngày bản tin lấy từ đường dẫn nguồn
+ETF_SQL = """
+SELECT month_start_date AS month_start, etf_name, net_flow_bn AS net, source
+FROM dw.fact_etf_flow_monthly
+WHERE etf_name = ANY(%(funds)s) AND month_start_date >= '2024-10-01' AND source LIKE '%%ssi.com.vn%%'
+"""
+INDIV_SQL = (
+    "SELECT week_start_date AS week_start, buy_value_bn AS buy, sell_value_bn AS sell "
+    "FROM dw.fact_individual_flow_weekly"
+)
+BULLETIN_DATE = r"Ban%20tin%20sang%20(\d{2})\.(\d{2})\.(\d{4})"
+
+
+def load_manual(conn, weeks) -> pd.DataFrame:
+    """Đặc trưng vĩ mô Việt Nam, ETF, cá nhân theo tuần (theo ngày công bố)."""
+    mac = common.read_sql(conn, VN_MACRO_SQL)
+    for c in ("period_end", "published"):
+        mac[c] = pd.to_datetime(mac[c])
+    mac["value"] = mac["value"].astype(float)
+    etf = common.read_sql(conn, ETF_SQL, {"funds": list(ETF_FUNDS)})
+    if not etf.empty:
+        d = etf["source"].str.extract(BULLETIN_DATE)
+        etf["known"] = pd.to_datetime(d[2] + "-" + d[1] + "-" + d[0])
+        etf["month_start"] = pd.to_datetime(etf["month_start"])
+        etf["net"] = etf["net"].astype(float)
+        full = etf.groupby("month_start")["etf_name"].nunique() == len(ETF_FUNDS)
+        etf = (
+            etf[etf["month_start"].isin(full[full].index)]
+            .groupby("month_start", as_index=False)
+            .agg(net=("net", "sum"), known=("known", "max"))
+        )
+    indiv = common.read_sql(conn, INDIV_SQL)
+    if not indiv.empty:
+        indiv["week_start"] = pd.to_datetime(indiv["week_start"])
+        indiv[["buy", "sell"]] = indiv[["buy", "sell"]].astype(float)
+    return features.manual_features(weeks, mac, etf, indiv)
 
 
 def load(conn) -> tuple[pd.DataFrame, pd.Timestamp]:
@@ -169,7 +217,8 @@ def load(conn) -> tuple[pd.DataFrame, pd.Timestamp]:
     room = common.read_sql(conn, ROOM_SQL)
     room["week"] = pd.to_datetime(room["week"])
     room[["room_fill", "room_tight"]] = room[["room_fill", "room_tight"]].astype(float)
-    return features.build_features(flow, price, market, macro, sentiment, room), latest
+    manual = load_manual(conn, sorted(set(flow["week"])))
+    return features.build_features(flow, price, market, macro, sentiment, room, manual), latest
 
 
 def returns_table(df: pd.DataFrame) -> pd.DataFrame:
@@ -330,6 +379,17 @@ def candidate_configs(df: pd.DataFrame) -> dict[str, tuple[str, list[str]]]:
     if "sentiment" in groups:  # chỉ có sau khi chạy python -m ml.sentiment
         combos["xgb flow+cross+sentiment"] = ("xgb", base + groups["sentiment"])
         combos["logit flow+cross+sentiment"] = ("logit", base + groups["sentiment"])
+    # Số liệu nhập tay. vn_macro có từ 2020 nên được xét chọn; etf (từ 10/2024) và indiv (10/2024-07/2025) không có
+    # trong tập chọn (<= 2023) nên chỉ báo cáo, không được chọn.
+    manual = [g for g in ("vn_macro", "etf", "indiv") if g in groups]
+    for g in manual:
+        combos[f"xgb flow+cross+{g}"] = ("xgb", base + groups[g])
+        combos[f"logit flow+cross+{g}"] = ("logit", base + groups[g])
+    if len(manual) > 1:
+        combos["xgb flow+cross+" + "+".join(manual)] = (
+            "xgb",
+            base + sum((groups[g] for g in manual), []),
+        )
     return combos
 
 
@@ -348,7 +408,9 @@ def select_config(abl: dict, df: pd.DataFrame) -> tuple[str, list[str], str]:
     base = abl[base_name]
     best = base_name
     best_acc = base["dev_accuracy"]
-    for name in ("xgb flow+cross+calendar", "xgb flow+cross+room", "xgb flow+cross+calendar+room"):
+    for name in (
+        "xgb flow+cross+calendar", "xgb flow+cross+room", "xgb flow+cross+calendar+room", "xgb flow+cross+vn_macro",
+    ):  # fmt: skip
         row = abl.get(name)
         if row is None:
             continue
@@ -488,7 +550,10 @@ def main() -> int:
                 "last_complete_week": str(weeks[-1].date()),
                 "params": PARAMS,
                 "target": "foreign_net_sign_next_week",
-                "note": "dự báo ngoài mẫu walk-forward (huấn luyện lại mỗi quý); chưa có đặc trưng CPI, ETF. Độ chính xác xấp xỉ mô hình cơ sở: các biến thể chênh nhau trong nhiễu thống kê.",
+                "note": "dự báo ngoài mẫu walk-forward (huấn luyện lại mỗi quý). Đặc trưng nhập tay dùng theo ngày công bố: "
+                "vĩ mô VN (CPI, IIP, cán cân thương mại, từ 09/2020) được xét chọn; ETF 5 quỹ (từ 10/2024) và cá nhân "
+                "(10/2024-07/2025, chuỗi gãy từ 05/05/2025) không có trong tập chọn nên chỉ báo cáo trong ablation. "
+                "Độ chính xác xấp xỉ mô hình cơ sở: các biến thể chênh nhau trong nhiễu thống kê.",
             }
         )
         print("Cấu hình:", chosen, "-", reason)

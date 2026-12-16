@@ -37,6 +37,14 @@ CALENDAR_FEATURES = [
     "cal_month", "cal_week_of_month", "cal_expiry_next", "cal_vn30_review_next",
     "cal_quarter_rebalance_next", "cal_earnings_next", "cal_month_end_next", "cal_tet_dist_next",
 ]  # fmt: skip
+# Số liệu nhập tay (docs/nhap_lieu/), dùng theo ngày công bố: xem manual_features
+VN_MACRO_FEATURES = ["vn_cpi_yoy", "vn_iip_yoy", "vn_trade_bal"]
+ETF_FEATURES = ["etf5_net_last"]
+INDIV_FEATURES = ["indiv_net_ratio_lag1"]
+MANUAL_MAX_AGE = {
+    "macro": 120,
+    "etf": 70,
+}  # ngày; số cũ hơn coi như không có (không kéo dài qua khoảng trống)
 
 # Mùng 1 Tết Nguyên đán (lịch cố định, biết trước nhiều năm nên dùng làm đặc trưng không gây rò rỉ)
 TET_DATES = [
@@ -121,6 +129,53 @@ def macro_features(macro: pd.DataFrame) -> list[str]:
     return [c for c in macro.columns if c != "week"]
 
 
+def manual_features(
+    weeks,
+    macro_m: pd.DataFrame | None = None,
+    etf_m: pd.DataFrame | None = None,
+    indiv_w: pd.DataFrame | None = None,
+) -> pd.DataFrame:
+    """Đặc trưng từ số liệu nhập tay, theo NGÀY CÔNG BỐ: tại tuần t chỉ dùng số đã công bố đến thứ Sáu của tuần t.
+
+    macro_m : code, value, period_end, published   (CPI_YOY, IIP_YOY, EXPORT_USD_BN, IMPORT_USD_BN theo tháng)
+    etf_m   : month_start, net, known               (tổng dòng vốn tháng của 5 quỹ; known = ngày đăng bản tin)
+    indiv_w : week_start, buy, sell                 (cá nhân trong nước trên HOSE; bản tin đăng sáng thứ Hai tuần sau,
+                                                     nên tại tuần t chỉ biết đến tuần t-1)
+    Số cũ hơn MANUAL_MAX_AGE (hoặc tuần cá nhân không phải đúng t-1) để NaN thay vì kéo dài.
+    """
+    rows = []
+    for w in pd.to_datetime(sorted(set(weeks))):
+        cutoff = w + pd.Timedelta(days=4)
+        row = {"week": w, **{c: np.nan for c in VN_MACRO_FEATURES + ETF_FEATURES + INDIV_FEATURES}}
+        if macro_m is not None and not macro_m.empty:
+            known = macro_m[macro_m["published"] <= cutoff]
+            fresh = known[
+                known["period_end"] >= cutoff - pd.Timedelta(days=MANUAL_MAX_AGE["macro"])
+            ]
+            last = fresh.sort_values("period_end").groupby("code").tail(1).set_index("code")
+            for code, col in (("CPI_YOY", "vn_cpi_yoy"), ("IIP_YOY", "vn_iip_yoy")):
+                if code in last.index:
+                    row[col] = float(last.loc[code, "value"])
+            trade = fresh.pivot_table(index="period_end", columns="code", values="value")
+            if {"EXPORT_USD_BN", "IMPORT_USD_BN"} <= set(trade.columns):
+                both = trade.dropna(subset=["EXPORT_USD_BN", "IMPORT_USD_BN"])
+                if not both.empty:
+                    r = both.iloc[-1]
+                    row["vn_trade_bal"] = float(r["EXPORT_USD_BN"] - r["IMPORT_USD_BN"])
+        if etf_m is not None and not etf_m.empty:
+            known = etf_m[(etf_m["known"] <= cutoff)]
+            known = known[known["month_start"] >= cutoff - pd.Timedelta(days=MANUAL_MAX_AGE["etf"])]
+            if not known.empty:
+                row["etf5_net_last"] = float(known.sort_values("month_start")["net"].iloc[-1])
+        if indiv_w is not None and not indiv_w.empty:
+            prev = indiv_w[indiv_w["week_start"] == w - pd.Timedelta(days=7)]
+            if not prev.empty:
+                b, s = float(prev["buy"].iloc[0]), float(prev["sell"].iloc[0])
+                row["indiv_net_ratio_lag1"] = (b - s) / (b + s) if b + s > 0 else np.nan
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def _streak(net: pd.Series) -> pd.Series:
     """Số tuần liên tiếp cùng chiều tính đến tuần hiện tại (dương: mua ròng, âm: bán ròng), cắt ở ±8."""
     out, run = [], 0
@@ -182,8 +237,12 @@ def build_features(
     macro: pd.DataFrame,
     sentiment: pd.DataFrame | None = None,
     room: pd.DataFrame | None = None,
+    manual: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Bảng đặc trưng: mỗi dòng một (week, sector); cột nhãn y_net, y_scaled, y_cls (tuần kế tiếp, NaN ở tuần cuối)."""
+    """Bảng đặc trưng: mỗi dòng một (week, sector); cột nhãn y_net, y_scaled, y_cls (tuần kế tiếp, NaN ở tuần cuối).
+
+    manual: kết quả manual_features (week + cột), ghép theo tuần.
+    """
     weeks = sorted(set(flow["week"]))
     sectors = sorted(set(flow["sector"]))
     grid = pd.MultiIndex.from_product([weeks, sectors], names=["week", "sector"]).to_frame(
@@ -239,6 +298,8 @@ def build_features(
 
     if sentiment is not None:
         df = df.merge(sentiment, on=["week", "sector"], how="left")
+    if manual is not None:
+        df = df.merge(manual, on="week", how="left")
     return df.sort_values(["sector", "week"]).reset_index(drop=True)
 
 
@@ -257,6 +318,13 @@ def feature_groups(df: pd.DataFrame) -> dict[str, list[str]]:
         groups["room"] = ROOM_FEATURES
     if all(c in df.columns for c in SENTIMENT_FEATURES):
         groups["sentiment"] = SENTIMENT_FEATURES
+    for name, cols in (
+        ("vn_macro", VN_MACRO_FEATURES),
+        ("etf", ETF_FEATURES),
+        ("indiv", INDIV_FEATURES),
+    ):
+        if all(c in df.columns for c in cols) and df[cols].notna().any().any():
+            groups[name] = cols
     return groups
 
 

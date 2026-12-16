@@ -40,6 +40,8 @@ LABELS_DIR = Path(__file__).parent / "labels"
 LABEL_FILES = [
     ("v1", LABELS_DIR / "sentiment_claude_labels.csv"),
     ("v2", LABELS_DIR / "sentiment_claude_labels_v2.csv"),
+    # sentiment_human_labels.csv là tập kiểm tra của con người (ml.sentiment_check): không thêm vào đây,
+    # nếu muốn huấn luyện bằng nhãn người thì tách đôi trước, nửa còn lại giữ làm kiểm tra độc lập
 ]
 LABELS_FILE = LABEL_FILES[0][1]  # giữ tên cũ cho mã đã dùng
 CLASSES = ["negative", "neutral", "positive"]

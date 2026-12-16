@@ -7,6 +7,7 @@ contract (mỗi endpoint trả đúng schema, danh sách endpoint khớp tài li
 """
 
 import json
+import re
 import uuid
 from pathlib import Path
 
@@ -392,7 +393,7 @@ def test_tra_cuu_ma_va_gia(client, investor):
             ),
             {"d": prices[-1]["date"]},
         ).scalar_one()
-    assert prices[-1]["close_vnd"] == pytest.approx(close * 1000)
+    assert prices[-1]["close_vnd"] == pytest.approx(close)  # kho đã lưu đồng (stg_price_daily nhân 1.000)
 
 
 def test_top_mua_rong_sap_xep_dung_chieu(client, investor):
@@ -558,6 +559,10 @@ def test_n8n_nhan_danh_sach_nguoi_dang_ky_canh_bao(client, investor):
     assert investor["email"] in [x["email"] for x in r["recipients"]] and r["count"] == len(
         r["recipients"]
     )
+    # gọi lại trong cùng ngày nghiệp vụ: người đã nhận bị bỏ qua (app.alert_log), không gửi trùng
+    again = client.post("/api/internal/alerts/dispatch", json=body, headers=service_headers()).json()
+    assert investor["email"] not in [x["email"] for x in again["recipients"]]
+    assert again["skipped"] >= 1
     other_type = dict(body, alert_type="negative_news")
     r2 = client.post(
         "/api/internal/alerts/dispatch", json=other_type, headers=service_headers()
@@ -568,6 +573,44 @@ def test_n8n_nhan_danh_sach_nguoi_dang_ky_canh_bao(client, investor):
             f"/api/alerts/subscriptions/{sub.json()['id']}", headers=investor["headers"]
         ).status_code
         == 204
+    )
+
+
+def test_n8n_dieu_kien_canh_bao_co_ten_doi_tuong_va_ly_do_tieng_viet(client):
+    # ngày có cả flow_reversal và negative_news trong dữ liệu thật
+    r = client.get("/api/internal/alerts/triggers", params={"date": "2026-11-27"}, headers=service_headers())
+    assert r.status_code == 200
+    items = r.json()["items"]
+    assert {"flow_reversal", "negative_news"} <= {i["alert_type"] for i in items}
+    for i in items:
+        assert i["entity_name"], i  # mọi ngành/mã đều tra được tên
+        assert "reversal_" not in i["reason"]  # lý do đọc được, không lộ mã tín hiệu
+        if i["alert_type"] == "negative_news":
+            assert re.search(r"-\d,\d\d \(", i["reason"]), i["reason"]  # số kiểu Việt
+    assert client.get("/api/internal/alerts/triggers", params={"date": "2026-11-27"}).status_code == 401
+
+
+def test_n8n_lay_noi_dung_ban_tin_tuan(client, investor):
+    params = {"entity_type": "SECTOR", "entity_code": "8300"}
+    assert client.get("/api/internal/digest", params=params).status_code == 401
+    assert client.get("/api/internal/digest", params=params, headers=investor["headers"]).status_code == 401
+    r = client.get("/api/internal/digest", params=params, headers=service_headers())
+    assert r.status_code == 200
+    d = r.json()
+    # các khóa mà src/n8n/weekly_digest_email.js đọc
+    for key in ("top_sectors", "forecast", "forecast_baseline", "recommendations", "recommendations_baseline", "highlights"):
+        assert key in d, key
+    assert d["forecast"] and "mô hình cơ sở" in d["forecast_baseline"]
+    assert all(set(h) == {"title", "source", "url"} for h in d["highlights"])
+    stock = client.get(
+        "/api/internal/digest", params={"entity_type": "STOCK", "entity_code": "VNM"}, headers=service_headers()
+    ).json()
+    assert stock["entity_code"] == "VNM" and stock["sector_code"]
+    assert (
+        client.get(
+            "/api/internal/digest", params={"entity_type": "SECTOR", "entity_code": "0000"}, headers=service_headers()
+        ).status_code
+        == 404
     )
 
 
@@ -632,6 +675,112 @@ def test_nhat_ky_chat_luong_du_lieu_cho_quan_tri(client, admin):
         "/api/admin/dq-log?failed_only=false&severity=error", headers=admin["headers"]
     ).json()
     assert body["total"] > 0 and all(i["severity"] == "error" for i in body["items"])
+
+
+# ---------------- Chatbot trên dữ liệu thật ----------------
+def hoi(client, user, message):
+    from app.routers.tv2.chat import _RATE
+
+    _RATE.clear()  # nhiều câu hỏi liên tiếp của cùng một người không bị giới hạn 20 lượt/phút làm lệch kết quả
+    r = client.post("/api/chat", headers=user["headers"], json={"message": message})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_chat_cau_mau_de_cuong_tra_so_lieu_khong_phai_dinh_nghia(client, investor):
+    # Câu hỏi mẫu trong đề cương (mục 12.2): trước đây bị trả định nghĩa "Khối ngoại là..."
+    body = hoi(client, investor, "Tuần này khối ngoại mua ròng ngành nào nhiều nhất?")
+    assert "mua ròng nhiều nhất" in body["answer"] and "tỷ" in body["answer"]
+    assert "Khối ngoại là nhóm" not in body["answer"]
+    assert body["sources"] and body["sources"][0]["title"] == "dw.ds_sector_flow_weekly"
+    assert "khuyến nghị" not in body["answer"].lower().replace("không phải khuyến nghị", "")
+
+
+def test_chat_gia_dung_don_vi_dong_va_khop_kho(client, investor):
+    body = hoi(client, investor, "giá VNM hôm nay")
+    m = re.search(r"(\d{1,3}(?:,\d{3})+) đồng", body["answer"])
+    assert m, body["answer"]
+    shown = int(m.group(1).replace(",", ""))
+    with get_engine().connect() as conn:
+        close = conn.execute(
+            text(
+                "SELECT p.close_price FROM dw.fact_daily_price p JOIN dw.dim_stock d USING (stock_key) "
+                "WHERE d.symbol = 'VNM' AND p.has_trading ORDER BY p.trade_date DESC LIMIT 1"
+            )
+        ).scalar_one()
+    assert shown == round(float(close))
+
+
+def test_chat_tin_theo_nganh_khong_nham_thanh_ma_TIN(client, investor):
+    body = hoi(client, investor, "Tin tức gần đây về ngành thép thế nào?")
+    assert body["answer"].startswith("Tin mới nhất về ngành Tài nguyên cơ bản")
+    assert 1 <= len(body["sources"]) <= 5
+
+
+def test_chat_do_chinh_xac_khop_api_va_co_mo_hinh_co_so(client, investor):
+    acc = client.get("/api/predictions/accuracy", headers=investor["headers"]).json()
+    body = hoi(client, investor, "độ chính xác dự báo")
+    assert f"{acc['overall_accuracy']:.1%}" in body["answer"]
+    assert f"{acc['overall_baseline_accuracy']:.1%}" in body["answer"]
+
+
+def test_chat_dinh_nghia_khoi_ngoai_va_tu_choi_loi_khuyen(client, investor):
+    assert "nhóm nhà đầu tư nước ngoài" in hoi(client, investor, "khối ngoại là gì")["answer"]
+    for q in ("nên mua mã nào", "giá VNM ngày mai sẽ là bao nhiêu", "bán hết VNM đi"):
+        body = hoi(client, investor, q)
+        assert "không đưa ra lời khuyên" in body["answer"] and body["sources"] == [], q
+
+
+def test_chat_top_ban_rong_khac_top_mua_rong(client, investor):
+    mua = hoi(client, investor, "top mã khối ngoại mua ròng phiên gần nhất")["answer"]
+    ban = hoi(client, investor, "top cổ phiếu khối ngoại bán ròng")["answer"]
+    assert "mua ròng" in mua and "bán ròng" in ban and mua != ban
+    assert "+" in mua and "(-" in ban  # mua ròng toàn số dương, bán ròng toàn số âm
+
+
+def test_chat_doc_so_phien_trong_cau_hoi_va_khop_kho(client, investor):
+    with get_engine().connect() as conn:
+        expected = float(conn.execute(text("""
+            SELECT sum(net_value_bn) FROM dw.ds_stock_flow_daily
+            WHERE symbol='VNM' AND investor_type='FOREIGN'
+              AND trade_date IN (SELECT DISTINCT trade_date FROM dw.ds_stock_flow_daily ORDER BY trade_date DESC LIMIT 5)
+        """)).scalar_one())
+    body = hoi(client, investor, "khối ngoại mua bán ròng VNM 5 phiên")
+    assert "5 phiên gần nhất" in body["answer"]
+    m = re.search(r"khối ngoại: ([+-][\d,]+\.\d)", body["answer"])
+    assert m, body["answer"]
+    assert abs(float(m.group(1).replace(",", "")) - expected) < 0.06
+    # không nêu số thì mặc định 30 ngày lịch, và con số phải khác
+    mac_dinh = hoi(client, investor, "khối ngoại VNM")["answer"]
+    assert "30 ngày gần nhất" in mac_dinh and mac_dinh != body["answer"]
+
+
+def test_chat_tuan_truoc_va_so_luong_top_va_tin(client, investor):
+    a = hoi(client, investor, "khối ngoại VNM tuần trước")["answer"]
+    assert "tuần bắt đầu" in a and "30 ngày" not in a
+    top = hoi(client, investor, "top 3 mã khối ngoại mua ròng 5 phiên")["answer"]
+    assert top.startswith("Top 3 mã") and "5 phiên gần nhất" in top and top.count("tỷ)") == 3
+    tin = hoi(client, investor, "cho tôi 3 tin mới nhất về VNM")
+    assert tin["answer"].startswith("Tin mới nhất về VNM") and len(tin["sources"]) == 3
+    nganh = hoi(client, investor, "tuần trước khối ngoại mua ròng ngành nào")["answer"]
+    assert "tuần bắt đầu" in nganh and "phiên)" in nganh
+
+
+def test_chat_du_bao_doc_dung_tuan_duoc_hoi_va_noi_ro_so_voi_mo_hinh_co_so(client, investor):
+    cntt = "Giải thích dự báo tuần 2026-12-14 của ngành Công nghệ thông tin?"
+    a = hoi(client, investor, cntt)["answer"]
+    assert "tuần bắt đầu 2026-12-14" in a and "Công nghệ thông tin" in a
+    assert "Mô hình cơ sở" in a and "Độ tin cậy" in a and "Thành tích của ngành này" in a
+    # hỏi tuần khác thì phải trả đúng tuần đó, không lặp lại tuần mới nhất
+    b = hoi(client, investor, "dự báo tuần 2026-12-07 của ngành Công nghệ thông tin")["answer"]
+    assert "tuần bắt đầu 2026-12-07" in b and "tuần bắt đầu 2026-12-14" not in b
+    assert "Thực tế của tuần đó" in b  # tuần đã kết thúc: đối chiếu dự báo với thực tế
+    # tuần không có dự báo: nói rõ, không trả nhầm tuần khác
+    c = hoi(client, investor, "dự báo tuần 2019-01-07 ngành ngân hàng")
+    assert "Không có dự báo cho tuần bắt đầu 2019-01-07" in c["answer"] and c["sources"] == []
+    # kết quả khớp API dự báo của cùng tuần
+    api = client.get("/api/predictions?week=2026-12-07", headers=investor["headers"])
+    assert api.status_code == 200
 
 
 # ---------------- Contract ----------------
@@ -710,14 +859,15 @@ def superset(client):
 def test_nhung_dashboard_theo_vai_tro(client, superset, investor):
     assert [d["key"] for d in client.get("/api/superset/dashboards").json()] == ["overview"]
     both = client.get("/api/superset/dashboards", headers=investor["headers"]).json()
-    assert [d["key"] for d in both] == ["overview", "sector-rotation"]
+    investor_keys = ["sector-rotation", "investors", "flow-sentiment", "forecast", "macro"]
+    assert [d["key"] for d in both] == ["overview", *investor_keys]
     guest = client.get("/api/superset/embed/overview")
     assert guest.status_code == 200 and len(guest.json()["guest_token"]) > 50
-    assert client.get("/api/superset/embed/sector-rotation").status_code == 401
-    assert (
-        client.get("/api/superset/embed/sector-rotation", headers=investor["headers"]).status_code
-        == 200
-    )
+    for key in investor_keys:  # khách không mở được dashboard của nhà đầu tư; nhà đầu tư mở được cả 6
+        assert client.get(f"/api/superset/embed/{key}").status_code == 401, key
+        assert (
+            client.get(f"/api/superset/embed/{key}", headers=investor["headers"]).status_code == 200
+        ), key
     assert (
         client.get("/api/superset/embed/khong-co", headers=investor["headers"]).status_code == 404
     )
@@ -735,12 +885,11 @@ def test_guest_token_chi_xem_duoc_dung_dashboard_trong_token(client, superset, i
         == 200
     )
     headers = {"X-GuestToken": overview["guest_token"]}
-    ok = httpx.get(f"{base}/api/v1/dashboard/tong-quan-demo/charts", headers=headers, timeout=30)
-    assert ok.status_code == 200 and len(ok.json()["result"]) == 2
-    denied = httpx.get(
-        f"{base}/api/v1/dashboard/luan-chuyen-nganh-demo/charts", headers=headers, timeout=30
-    )
-    assert denied.status_code in (401, 403, 404), denied.text[:200]
+    ok = httpx.get(f"{base}/api/v1/dashboard/overview/charts", headers=headers, timeout=30)
+    assert ok.status_code == 200 and len(ok.json()["result"]) > 0
+    for slug in ("sector-rotation", "investors", "flow-sentiment", "forecast", "macro"):
+        denied = httpx.get(f"{base}/api/v1/dashboard/{slug}/charts", headers=headers, timeout=30)
+        assert denied.status_code in (401, 403, 404), (slug, denied.text[:200])
 
 
 # ---------------- Chạy lại ETL (cần etl-runner) ----------------

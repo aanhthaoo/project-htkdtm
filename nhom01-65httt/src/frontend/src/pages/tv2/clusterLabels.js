@@ -19,6 +19,12 @@ export const CLUSTER_LABELS = {
     label: "Tự doanh chủ đạo, thanh khoản cao",
     description: "Khối tự doanh chiếm tỷ trọng giao dịch đáng kể, mã có thanh khoản cao.",
   },
+  // Tên cùng cụm sau lần chạy lại 14/12/2026 (tên sinh từ hai đặc trưng nổi bật nhất; cụm vẫn thanh khoản cao nhất)
+  "tu_doanh_chu_dao+ngoai_chu_dao": {
+    label: "Tự doanh và khối ngoại chủ đạo",
+    description:
+      "Tự doanh và khối ngoại cùng chiếm tỷ trọng giao dịch lớn nhất trong các cụm; mã có thanh khoản cao.",
+  },
 
   // Nhóm phụ (K=3, mã ít giao dịch khối ngoại hoặc thanh khoản thấp)
   "phu_gia_hoi_quy+gia_it_bien_dong": {

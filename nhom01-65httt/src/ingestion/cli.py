@@ -48,6 +48,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--max-age-days", type=int, default=30)
 
     sub.add_parser("cafef-index", help="VN-Index từ CafeF")
+    p = sub.add_parser(
+        "vietcap-foreign",
+        help="Khối ngoại từ Vietcap iQ cho các phiên VNDirect thiếu (mặc định: tự tìm mọi phiên thiếu)",
+    )
+    p.add_argument("--dates", nargs="+", type=parse_day, default=None, help="Chỉ các phiên này")
+    p.add_argument("--force", action="store_true", help="Lấy lại cả phiên đã lấy")
     sub.add_parser("yfinance", help="7 chuỗi quốc tế")
     sub.add_parser("rss", help="Tin mới từ RSS và toàn văn")
     p = sub.add_parser(
@@ -120,6 +126,15 @@ def main(argv: list[str] | None = None) -> int:
         from ingestion.sources import cafef_index
 
         print("cafef index:", cafef_index.load_index(conn, Client(delay=3.0, timeout=90)), "dòng")
+    elif args.cmd == "vietcap-foreign":
+        from ingestion.sources import vietcap_foreign
+
+        result = vietcap_foreign.load_gap_days(
+            conn, Client(delay=1.0, timeout=60), args.dates, args.force
+        )
+        for day, active in result.items():
+            print(f"{day}: Vietcap có {active} mã khối ngoại hoạt động")
+        print("vietcap foreign: xong", len(result), "phiên")
     elif args.cmd == "yfinance":
         from ingestion.sources import yfinance_prices
 
@@ -213,7 +228,7 @@ def print_report(rows: list[dict]) -> None:
 
 TABLES = [
     "raw.vnd_stock_prices", "raw.vnd_foreigns", "raw.vnd_proprietary", "raw.vietcap_symbols",
-    "raw.vietcap_groups", "raw.vietcap_company", "raw.cafef_price", "raw.yf_prices",
+    "raw.vietcap_groups", "raw.vietcap_company", "raw.cafef_price", "raw.vietcap_foreigns", "raw.yf_prices",
     "raw.news_backfill", "raw.news_crawl",
 ]  # fmt: skip
 

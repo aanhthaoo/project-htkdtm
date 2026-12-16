@@ -68,6 +68,9 @@ cross_check:
   # Cổ phiếu chiếm khoảng 92% (phần còn lại là chứng quyền, ETF, trái phiếu) nên tỷ lệ bình thường 0,85-0,97.
   index_matched_value_ratio: {min: 0.80, max: 1.02}
   index_match_min_days_ratio: 0.97   # tỷ lệ ngày nằm trong khoảng trên phải đạt tối thiểu
+  # Khối ngoại Vietcap iQ (nguồn dự phòng cho phiên VNDirect thiếu) so với VNDirect trên các phiên cả hai đều đủ:
+  # lệch tương đối lớn nhất của tổng mua + bán trong một phiên. Vượt thì không nên dùng Vietcap để bù.
+  foreign_cross_source_max_rel_diff: 0.01
 
 sentiment:
   min_cohen_kappa: 0.6                   # độ đồng thuận nhãn LLM với nhãn người (mức "đáng kể")

@@ -9,7 +9,7 @@ Nguồn chính xác nhất là **`docs/openapi.json`** (39 đường dẫn, sinh
 | Giao thức | REST, JSON, UTF-8. Tiền tố `/api` cho website; `/ml` cho API mô hình (nội bộ) |
 | Đặt tên | Trường `snake_case`; đường dẫn chữ thường |
 | Ngày giờ | Ngày `YYYY-MM-DD`; thời điểm ISO 8601 có múi giờ |
-| Đơn vị | Tiền **tỷ đồng**, hậu tố `_bn`; giá cổ phiếu **đồng**, hậu tố `_vnd` (kho lưu nghìn đồng, API nhân 1.000) |
+| Đơn vị | Tiền **tỷ đồng**, hậu tố `_bn`; giá cổ phiếu **đồng**, hậu tố `_vnd` (nguồn VNDirect tính nghìn đồng, `stg_price_daily` nhân 1.000 khi nạp nên kho và API đều là đồng) |
 | Xác thực | `Authorization: Bearer <JWT>`. Token HS256, mặc định hiệu lực 60 phút (`JWT_TTL_MINUTES`) |
 | Vai trò | `guest` (không token) < `investor` < `admin`. Vai trò lấy từ cơ sở dữ liệu, **không tin** vai trò ghi trong token |
 | Phân trang | `?page=1&page_size=20` (tối đa 100); trả `{items, page, page_size, total}` |
@@ -61,6 +61,7 @@ Cột "Dữ liệu": **thật** = đọc từ `dw`/`app`; **stub** = mẫu đún
 | | `POST /api/admin/etl/run` (202), `GET /api/admin/etl/runs?status=` | admin | thật | TV1 |
 | | `GET /api/admin/dq-log?from=&to=&severity=&failed_only=` | admin | thật | TV1 |
 | Webhook nội bộ | `POST /api/internal/alerts/dispatch`, `POST /api/internal/etl/events` | khóa dịch vụ | thật | TV1 (TV5 dùng) |
+| | `GET /api/internal/alerts/triggers?date=`, `GET /api/internal/digest?entity_type=&entity_code=` | khóa dịch vụ (ẩn khỏi OpenAPI) | thật | TV2 (TV5 dùng) |
 | API mô hình | `POST /ml/predict`, `/ml/cluster` | khóa dịch vụ | thật (đọc kết quả mô hình trong `dw`) | TV1 |
 | | `POST /ml/sentiment` | khóa dịch vụ | thật nếu tiến trình backend có mô hình và thư viện học máy; **không** thì dữ liệu mẫu `stub: true` (image backend chưa có torch) | TV1 |
 | Hệ thống | `GET /health` | công khai | thật | TV1 |
@@ -92,7 +93,9 @@ Mọi gọi nội bộ gửi header `X-Service-Key` (`SERVICE_KEY` trong `.env`,
 
 | Hướng | Địa chỉ | Payload | Ghi chú |
 |-------|---------|---------|---------|
-| n8n → backend | `POST {BACKEND_URL}/api/internal/alerts/dispatch` | `{"alert_type": "flow_reversal\|negative_news\|weekly_digest", "entity_type": "STOCK\|SECTOR", "entity_code": "8300"}` | Trả `{count, recipients: [{user_id, email, full_name}]}` để n8n gửi email |
+| n8n → backend | `POST {BACKEND_URL}/api/internal/alerts/dispatch` | `{"alert_type": "flow_reversal\|negative_news\|weekly_digest", "entity_type": "STOCK\|SECTOR", "entity_code": "8300"}` | Trả `{count, recipients: [{user_id, email, full_name}], business_date, skipped}` để n8n gửi email. Trường tùy chọn `business_date` (mặc định hôm nay giờ Việt Nam): người đã nhận cùng loại + đối tượng trong ngày được ghi ở `app.alert_log` và bị bỏ qua (`skipped`), không gửi trùng |
+| n8n → backend | `GET {BACKEND_URL}/api/internal/alerts/triggers?date=YYYY-MM-DD` | không | Trả `{date, items: [{alert_type, entity_type, entity_code, entity_name, reason, facts}]}` (`entity_name`: tên ngành/mã tiếng Việt, có thể `null`; `reason` viết tiếng Việt): `flow_reversal` (ngành có `reversal_up`/`reversal_down` trong khuyến nghị mới nhất), `negative_news` (cảm xúc trung bình ≤ -0,3 từ ít nhất 5 bài phiên gần nhất), `weekly_digest` (thứ Sáu, mọi đối tượng có đăng ký) |
+| n8n → backend | `GET {BACKEND_URL}/api/internal/digest?entity_type=STOCK\|SECTOR&entity_code=8300` | không | Nội dung bản tin tuần: `top_sectors[]`, `forecast[]`, `forecast_baseline` (đối chiếu mô hình cơ sở), `recommendations[]`, `recommendations_baseline`, `highlights[{title, source, url}]`, `disclaimer`; mã/ngành không có trả 404 |
 | n8n → backend | `POST {BACKEND_URL}/api/internal/etl/events` | `{"job": "rss", "status": "failed\|success", "message": "..."}` | Ghi một dòng vào nhật ký chạy ETL (trigger `n8n`) |
 | n8n/backend → bộ chạy ETL | `POST {ETL_RUNNER_URL}/jobs/{job}?trigger=n8n&requested_by=...` | không | `job` ∈ `rss`, `daily`, `news`, `dbt`, `quality`, `after_close`; trả 202 `{run_id}`; 409 nếu đang bận |
 | bên ngoài → n8n | `POST http://localhost:5678/webhook/etl-run` | `{"job": "after_close"}` | Chạy lại thủ công; lỗi thì n8n ghi nhật ký và trả 502 |

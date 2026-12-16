@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api/client.js";
 import Alert from "../components/Alert.jsx";
 import Button from "../components/Button.jsx";
@@ -11,7 +12,6 @@ import WatchlistPanel from "./tv2/WatchlistPanel.jsx";
 import ProfileForm from "./tv4/ProfileForm.jsx";
 import ChangePasswordForm from "./tv4/ChangePasswordForm.jsx";
 
-// Trang tài khoản + danh sách theo dõi (mẫu dùng API thật; TV4 hoàn thiện giao diện)
 export default function Account() {
   const watch = useApi("/api/watchlist");
   const [symbol, setSymbol] = useState("");
@@ -21,7 +21,10 @@ export default function Account() {
     event.preventDefault();
     setError(null);
     try {
-      await api("/api/watchlist", { method: "POST", body: { entity_type: "STOCK", entity_code: symbol } });
+      await api("/api/watchlist", {
+        method: "POST",
+        body: { entity_type: "STOCK", entity_code: symbol.trim().toUpperCase() },
+      });
       setSymbol("");
       watch.reload();
     } catch (err) {
@@ -35,47 +38,87 @@ export default function Account() {
   }
 
   return (
-    <div className="space-y-4">
-      <PageHeader title="Tài khoản" />
-      <ProfileForm />
-      <ChangePasswordForm />
-      <Card title="Danh sách theo dõi">
-        <form onSubmit={add} className="mb-3 flex gap-2">
-          <input
-            required
-            placeholder="Mã cổ phiếu, ví dụ VNM"
-            className="rounded-md border border-slate-300 px-3 py-2 text-sm uppercase"
-            value={symbol}
-            onChange={(e) => setSymbol(e.target.value)}
-          />
-          <Button type="submit">Thêm</Button>
-        </form>
-        {error && <Alert kind="error">{error}</Alert>}
-        {watch.loading && <Spinner />}
-        {watch.data && (
-          <DataTable
-            rows={watch.data}
-            empty="Chưa theo dõi mã nào"
-            columns={[
-              { key: "entity_code", label: "Mã / ngành" },
-              { key: "entity_type", label: "Loại" },
-              {
-                key: "actions",
-                label: "",
-                align: "right",
-                render: (row) => (
-                  <Button variant="secondary" onClick={() => remove(row.id)}>
-                    Bỏ theo dõi
-                  </Button>
-                ),
-              },
-            ]}
-          />
-        )}
-      </Card>
-      <Card title="Cảnh báo">
-        <WatchlistPanel />
-      </Card>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Cá nhân hóa & Theo dõi"
+        title="Tài khoản"
+        subtitle="Quản lý danh sách theo dõi mã/ngành, cảnh báo tự động và thông tin bảo mật"
+      />
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Card
+          title="Danh sách theo dõi"
+          subtitle="Theo dõi nhanh mã cổ phiếu hoặc ngành ICB để hiển thị trên Trang chủ"
+        >
+          <form onSubmit={add} className="mb-4 flex gap-2">
+            <input
+              required
+              placeholder="Mã cổ phiếu, ví dụ VNM"
+              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm uppercase focus:border-brand-500 focus:bg-white focus:outline-none"
+              value={symbol}
+              onChange={(e) => setSymbol(e.target.value)}
+            />
+            <Button type="submit">Thêm</Button>
+          </form>
+          {error && <Alert kind="error" className="mb-3">{error}</Alert>}
+          {watch.loading && <Spinner />}
+          {watch.data && (
+            <DataTable
+              rows={watch.data}
+              empty="Chưa theo dõi mã nào"
+              columns={[
+                {
+                  key: "entity_code",
+                  label: "Mã / ngành",
+                  render: (row) => (
+                    <Link
+                      to={
+                        row.entity_type === "SECTOR"
+                          ? `/sectors?code=${row.entity_code}`
+                          : `/stocks/${row.entity_code}`
+                      }
+                      className="font-bold text-brand-700 hover:underline"
+                    >
+                      {row.entity_code}
+                    </Link>
+                  ),
+                },
+                {
+                  key: "entity_type",
+                  label: "Loại",
+                  render: (row) => (
+                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                      {row.entity_type === "SECTOR" ? "Ngành ICB" : "Cổ phiếu"}
+                    </span>
+                  ),
+                },
+                {
+                  key: "actions",
+                  label: "",
+                  align: "right",
+                  render: (row) => (
+                    <Button variant="secondary" onClick={() => remove(row.id)}>
+                      Bỏ theo dõi
+                    </Button>
+                  ),
+                },
+              ]}
+            />
+          )}
+        </Card>
+
+        <Card
+          title="Đăng ký cảnh báo tự động"
+          subtitle="Nhận thông báo khi dòng tiền đảo chiều, có tin tiêu cực hoặc bản tin tuần"
+        >
+          <WatchlistPanel />
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <ProfileForm />
+        <ChangePasswordForm />
+      </div>
     </div>
   );
 }

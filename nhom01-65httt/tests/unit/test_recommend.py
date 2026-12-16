@@ -104,6 +104,16 @@ def test_khong_co_tin_hieu_thi_giu_nguyen_va_co_ly_do():
     assert "Giữ nguyên" in out["reason"] and out["signal"] == "none"
 
 
+def test_ly_do_mo_ta_tin_hieu_khong_viet_thanh_loi_khuyen():
+    # R7: lý do hiện trên web và trong email, không dùng "Nên ..."
+    up = rc.combine(0.80, 1, 1, None)
+    down = rc.combine(0.20, -1, -1, None)
+    assert up["reason"].startswith("Tín hiệu tăng tỷ trọng: ")
+    assert down["reason"].startswith("Tín hiệu giảm tỷ trọng: ")
+    for out in (up, down, rc.combine(None, 0, 0, None)):
+        assert "Nên " not in out["reason"]
+
+
 # ---------------- Dựng theo tuần: không nhìn trước ----------------
 SECTORS = ["8300", "8600", "1700", "3500"]
 WEEKS = list(pd.date_range("2024-01-01", periods=30, freq="7D"))

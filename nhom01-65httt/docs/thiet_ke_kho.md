@@ -156,7 +156,7 @@ Mã dbt: [src/dbt_dw/](../src/dbt_dw/). Khác biệt so với các mục trên:
 | Khóa thay thế | Số nguyên | `bigint` lấy 60 bit đầu của md5 khóa tự nhiên (`macros/keys.sql`) | Ổn định khi thêm dòng mới, nạp tăng dần không vỡ khóa |
 | Cột giá trong `fact_daily_price` | `*_vnd` | `*_price` | VN-Index dùng chung bảng nên đơn vị là điểm; xem `dim_stock.security_type` |
 | `fact_daily_price` | Giá, thanh khoản | Thêm `has_trading`, `is_outlier_pct` (biến động > 30%), `is_price_repaired` | Gắn cờ chất lượng, không lọc bỏ |
-| `fact_money_flow` | Mọi dòng | Chỉ ngày khối ngoại "đủ" (`stg_day_quality.is_foreign_complete`); chỉ dòng có giao dịch (không có dòng = 0); thêm `includes_prop`, `is_clipped` | VNDirect thiếu 16 ngày khối ngoại trong lịch sử (xem mục 10) |
+| `fact_money_flow` | Mọi dòng | Chỉ ngày khối ngoại "đủ" (`stg_day_quality.is_foreign_complete`); chỉ dòng có giao dịch (không có dòng = 0); thêm `includes_prop`, `is_clipped` | VNDirect thiếu 18 phiên khối ngoại trong lịch sử, đã bù từ Vietcap (`stg_day_quality.foreign_source = 'vietcap'`, xem mục 10) |
 | `dim_sector` | ICB cấp 1 đến 4 | Mỗi dòng một phân ngành cấp 4 (kèm cấp 1 đến 3) + dòng `<cấp 2>_NA` cho mã chưa có cấp 4 + dòng `UNCLASSIFIED` | Vietcap iQ tải dần; mã chưa có cấp 4 vẫn gán được ngành cấp 2 |
 | Bảng thêm | – | `stock_cluster` (nhãn cụm do ML ghi), `bridge_article_entity` (bài x mã/ngành), `mv_sector_weekly_flow`, `mv_market_daily_kpi` | `dim_stock` được dbt dựng lại nên nhãn cụm phải ở bảng riêng |
 | Bảng giữ chỗ | – | `dim_model`, `dim_event`, `fact_prediction`, `fact_news_sentiment`, `stock_cluster`: incremental + `full_refresh: false` | Không bị xóa khi dbt dựng lại |
@@ -174,7 +174,7 @@ Bộ kiểm thử dbt (80 test) và `python -m etl.quality_checks` đều đạt
 | Tổng khớp lệnh các mã HOSE (VNDirect) so với giá trị khớp lệnh VN-Index (CafeF) | 99,8% số ngày trong khoảng 0,80–1,02 (tỷ lệ bình thường 0,85–0,97) |
 | Tỷ lệ ô (mã x ngày) thiếu giá | 0,06% (ngưỡng 0,5%) |
 | Tỷ lệ dòng "trong nước khác" bị làm tròn về 0 vì âm | 0,20% (ngưỡng 1%); tính theo tổng giá trị gồm thỏa thuận cho kết quả tốt hơn không gồm (0,16% so với 0,21% khi xét thô) |
-| Ngày khối ngoại thiếu hoặc không đủ | 16 ngày trong lịch sử (5 ngày bằng 0 hoàn toàn: 29/12/2023, 07/02/2024, 30/08/2024, 31/12/2024, 24/01/2025; các ngày còn lại chỉ có 79–119 mã hoạt động thay vì khoảng 300) |
+| Ngày khối ngoại thiếu hoặc không đủ | VNDirect thiếu 18 phiên trong lịch sử (một số bằng 0 hoàn toàn, ví dụ 29/12/2023, 07/02/2024, 30/08/2024, 31/12/2024, 24/01/2025, 23/11/2026; các phiên còn lại chỉ có 79–119 mã hoạt động thay vì khoảng 300). Từ 14/12/2026 cả 18 phiên đã được bù từ Vietcap iQ (khớp lệnh + thỏa thuận, 278–365 mã/phiên); `foreign_incomplete_days` = 0 |
 | Ngày thiếu hẳn tự doanh sau 17/05/2022 | 19 ngày |
 | Hai nguồn lịch giao dịch lệch nhau | 2 ngày (VN-Index CafeF thiếu) |
 | VN-Index CafeF ngày 08/06/2026 | Dòng nguồn sai (giá cao nhất thấp hơn giá thấp nhất); đã sửa về biên của 4 giá và gắn `is_price_repaired` |

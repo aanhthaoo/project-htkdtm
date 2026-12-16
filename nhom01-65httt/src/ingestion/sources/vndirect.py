@@ -120,6 +120,43 @@ def parse_rows(spec: Spec, api_rows: list[dict]) -> tuple[list[tuple], int]:
     return out, skipped
 
 
+def weak_foreign_days(rows: list[tuple], min_active: int) -> list[str]:
+    """Ngày trong lô khối ngoại có ít hơn `min_active` mã hoạt động (mua + bán > 0).
+
+    Dòng theo thứ tự `columns(SPECS["foreign"])`: buy_val ở vị trí 4, sell_val ở vị trí 5.
+    """
+    active: dict[str, int] = {}
+    for row in rows:
+        day = str(row[1])
+        active.setdefault(day, 0)
+        if (row[4] or 0) + (row[5] or 0) > 0:
+            active[day] += 1
+    return sorted(d for d, n in active.items() if n < min_active)
+
+
+def protect_complete_days(conn, rows: list[tuple], min_active: int) -> tuple[list[tuple], list[str]]:
+    """Không để phiên khối ngoại thiếu ghi đè phiên đã đủ trong raw.
+
+    VNDirect đôi khi trả 0 cho cả phiên khi lấy lại (gặp ở 23/11/2026: lần lấy ngày 30/11 ghi đè số đã
+    có). Upsert theo (mã, ngày) sẽ âm thầm thay số thật bằng 0, nên bỏ các dòng của phiên yếu nếu raw
+    đang có phiên đó ở trạng thái đủ. Trả (dòng giữ lại, các ngày được bảo vệ).
+    """
+    weak = weak_foreign_days(rows, min_active)
+    if not weak:
+        return rows, []
+    protected = {
+        str(r[0])
+        for r in conn.execute(
+            "SELECT trade_date FROM raw.vnd_foreigns WHERE trade_date = ANY(%s::date[]) "
+            "AND buy_val + sell_val > 0 GROUP BY 1 HAVING count(*) >= %s",
+            (weak, min_active),
+        ).fetchall()
+    }
+    if not protected:
+        return rows, []
+    return [r for r in rows if str(r[1]) not in protected], sorted(protected)
+
+
 def fetch_window(client: Client, spec: Spec, start: date, end: date) -> list[dict]:
     """Lấy cả thị trường trong [start, end] bằng một lần gọi; kiểm tra không bị cắt bớt."""
     q = f"{spec.date_key}:gte:{start.isoformat()}~{spec.date_key}:lte:{end.isoformat()}"
@@ -156,6 +193,18 @@ def backfill(
             try:
                 api_rows = fetch_window(client, spec, first, last)
                 rows, skipped = parse_rows(spec, api_rows)
+                if kind == "foreign":
+                    from ingestion.quality import thresholds
+
+                    min_active = thresholds()["latest_day"]["min_stocks_with_foreign_activity"]
+                    rows, protected = protect_complete_days(conn, rows, min_active)
+                    for day in protected:
+                        log.warning(
+                            "vndirect foreign %s: nguồn trả phiên thiếu (< %d mã hoạt động), "
+                            "giữ số đã có trong raw",
+                            day,
+                            min_active,
+                        )
                 n = db.copy_upsert(
                     conn,
                     spec.table,

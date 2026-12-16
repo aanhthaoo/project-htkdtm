@@ -44,10 +44,14 @@ for (const [alertType, entityType, entityCode] of [
     const params = nodes.get(targets[0]).parameters;
     assert.equal(params.method, "POST");
     assert.match(params.url, /\/api\/internal\/alerts\/dispatch$/);
-    assert.deepEqual(JSON.parse(evaluate(params.jsonBody, item)), {
+    // business_date lấy từ ngày của bước lấy điều kiện, không phải ngày gọi (chống gửi trùng đúng ngày tín hiệu)
+    assert.deepEqual(JSON.parse(evaluate(params.jsonBody, item, {
+      "Lấy điều kiện cảnh báo": { body: { date: "2026-11-27" } },
+    })), {
       alert_type: alertType,
       entity_type: entityType,
       entity_code: entityCode,
+      business_date: "2026-11-27",
     });
   });
 }
@@ -112,7 +116,8 @@ test("lấy nội dung và tra người nhận của cùng mã ngành hoặc mã
     const fakeDigest = { statusCode: 200, body: { summary: "Nội dung thử" } };
     assert.deepEqual(JSON.parse(evaluate(dispatch.parameters.jsonBody, fakeDigest, {
       "Tách từng đối tượng bản tin": { trigger },
-    })), trigger);
+      "Lấy điều kiện bản tin": { body: { date: "2026-11-27" } },
+    })), { ...trigger, business_date: "2026-11-27" });
   }
 });
 
@@ -239,4 +244,21 @@ test("giữ tên job webhook trên một dòng và để trống mã lần chạ
   const run = fields.find(({ name }) => name === "run_id");
   assert.equal(evaluate(job.value, {}, linked), "rss thử");
   assert.equal(evaluate(run.value, {}, linked), null);
+});
+
+test("email cảnh báo hiện tên ngành kèm mã, thiếu tên thì chỉ hiện mã", () => {
+  for (const [name, prefix] of [
+    ["Gửi email đảo chiều dòng tiền", "Cảnh báo đảo chiều dòng tiền: "],
+    ["Gửi email tin tiêu cực", "Cảnh báo tin tiêu cực: "],
+  ]) {
+    const { subject, text } = nodes.get(name).parameters;
+    const linked = (trigger) => ({
+      "Tách từng điều kiện": { trigger },
+      "Lấy điều kiện cảnh báo": { body: { date: "2026-12-11" } },
+    });
+    const named = linked({ entity_code: "1700", entity_name: "Tài nguyên cơ bản", reason: "x" });
+    assert.equal(evaluate(subject, {}, named), `${prefix}Tài nguyên cơ bản (1700)`);
+    assert.match(evaluate(text, {}, named, { APP_PUBLIC_URL: "http://x" }), /cho Tài nguyên cơ bản \(1700\)/);
+    assert.equal(evaluate(subject, {}, linked({ entity_code: "1700", reason: "x" })), `${prefix}1700`);
+  }
 });

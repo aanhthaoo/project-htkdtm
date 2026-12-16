@@ -200,16 +200,16 @@ def check_sample_for_tv5(args) -> tuple[bool, str]:
         return False, f"thiếu {path.name}: chạy python -m etl.news.samples (hoặc giải nén gói seed)"
     with path.open(encoding="utf-8-sig", newline="") as fh:
         rows = list(csv.DictReader(fh))
-    empty = sum(1 for r in rows if not (r.get("label_human") or "").strip())
-    ok = (
-        300 <= len(rows) <= 500
-        and "label_human" in rows[0]
-        and guide.exists()
-        and empty == len(rows)
-    )
+    labels = [(r.get("label_human") or "").strip().lower() for r in rows]
+    empty = labels.count("")
+    invalid = sum(1 for v in labels if v and v not in {"positive", "neutral", "negative"})
+    # Lúc bàn giao GĐ1 cột nhãn trống hết; sau khi gán phải đủ và hợp lệ. Gán dở là chưa đạt.
+    labels_ok = empty == len(rows) or (empty == 0 and invalid == 0)
+    ok = 300 <= len(rows) <= 500 and "label_human" in rows[0] and guide.exists() and labels_ok
     return (
         ok,
-        f"{len(rows)} bài, {empty} chưa gán nhãn, hướng dẫn: {'có' if guide.exists() else 'THIẾU'}",
+        f"{len(rows)} bài, {empty} chưa gán nhãn, {invalid} nhãn sai, "
+        f"hướng dẫn: {'có' if guide.exists() else 'THIẾU'}",
     )
 
 
