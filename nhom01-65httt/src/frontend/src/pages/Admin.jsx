@@ -21,35 +21,54 @@ function fmtPct(v) {
   return `${(Number(v) * 100).toFixed(1)}%`;
 }
 
+// Cấu trúc thật của dw.dim_model.metrics: độ chính xác mô hình nằm lồng trong "model" (không phải ở cấp ngoài cùng),
+// mô hình cơ sở nằm ở "baseline_same_as_last_week" (dự báo) hoặc "baseline_majority" (cảm xúc: chọn lớp phổ biến nhất).
 function extractModelAccuracy(metrics = {}) {
-  return metrics.accuracy ?? metrics.report_accuracy ?? metrics.dev_accuracy ?? null;
+  return metrics.model?.accuracy ?? metrics.accuracy ?? metrics.report_accuracy ?? metrics.dev_accuracy ?? null;
 }
 
-function extractBaselineAccuracy(metrics = {}) {
-  return (
+function extractBaseline(metrics = {}) {
+  const sameAsLastWeek =
     metrics.accuracy_baseline_same_as_last_week ??
     metrics.baseline_same_as_last_week?.accuracy ??
     metrics.report_baseline ??
-    metrics.baseline ??
-    null
-  );
+    metrics.baseline;
+  if (typeof sameAsLastWeek === "number") return { value: sameAsLastWeek, label: "tuần sau giống tuần này" };
+  const majority = metrics.baseline_majority?.accuracy;
+  if (typeof majority === "number") return { value: majority, label: "luôn chọn lớp phổ biến nhất" };
+  return { value: null, label: null };
 }
 
+const NESTED_METRICS = ["auc", "f1_macro", "log_loss"]; // lấy từ metrics.model
+const TOP_METRICS = ["silhouette", "k", "n_clustered", "n_tail_clustered", "n", "weeks", "test_n", "train_n", "rule_version"];
+
 function formatExtraMetrics(metrics = {}) {
-  const skip = new Set([
-    "accuracy",
-    "report_accuracy",
-    "dev_accuracy",
-    "accuracy_baseline_same_as_last_week",
-    "baseline_same_as_last_week",
-    "report_baseline",
-    "baseline",
-  ]);
-  const parts = Object.entries(metrics)
-    .filter(([k, v]) => !skip.has(k) && (typeof v === "number" || typeof v === "string"))
-    .slice(0, 4)
-    .map(([k, v]) => `${k}: ${typeof v === "number" ? Number(v).toFixed(3) : v}`);
+  const fmt = (k, v) => `${k}: ${typeof v === "number" ? (Number.isInteger(v) ? v : Number(v).toFixed(3)) : v}`;
+  const parts = [];
+  for (const k of NESTED_METRICS) {
+    const v = metrics.model?.[k];
+    if (typeof v === "number") parts.push(fmt(k, v));
+  }
+  for (const k of TOP_METRICS) {
+    const v = metrics[k];
+    if (typeof v === "number" || typeof v === "string") parts.push(fmt(k, v));
+  }
   return parts.length ? parts.join(" · ") : "—";
+}
+
+function ExtraMetrics({ metrics }) {
+  const note = typeof metrics?.note === "string" ? metrics.note : "";
+  return (
+    <div>
+      <div>{formatExtraMetrics(metrics)}</div>
+      {note && (
+        <details className="mt-1 text-xs text-slate-500">
+          <summary className="cursor-pointer">Ghi chú</summary>
+          <p className="mt-1 max-w-xl">{note}</p>
+        </details>
+      )}
+    </div>
+  );
 }
 
 export default function Admin() {
@@ -291,12 +310,20 @@ export default function Admin() {
                 key: "baseline",
                 label: "Accuracy cơ sở",
                 align: "right",
-                render: (row) => fmtPct(extractBaselineAccuracy(row.metrics)),
+                render: (row) => {
+                  const base = extractBaseline(row.metrics);
+                  return (
+                    <div>
+                      <div>{fmtPct(base.value)}</div>
+                      {base.label && <div className="text-xs text-slate-500">{base.label}</div>}
+                    </div>
+                  );
+                },
               },
               {
                 key: "metrics",
                 label: "Chỉ số khác",
-                render: (row) => formatExtraMetrics(row.metrics),
+                render: (row) => <ExtraMetrics metrics={row.metrics} />,
               },
             ]}
           />
